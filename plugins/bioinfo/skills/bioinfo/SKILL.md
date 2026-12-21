@@ -1,6 +1,6 @@
 ---
 name: bioinfo
-description: Coordinator of the rigorous bioinfo mode. Use when the user types /bioinfo, asks for "bioinfo mode", or whenever a project contains a .bioinfo/ folder (the session hook announces it). Drives any bioinformatics coding task (script, Nextflow/Snakemake pipeline, RNA-seq, genomics, metabolomics, tool for colleagues) through 7 gated phases - specification, plan, tests first (RED), code (GREEN) with developer docs, verification, scientific review, reproducibility with an HTML report - explains every step to the user, and calls the bioinfo-* skills at the right time.
+description: Coordinator of the rigorous bioinfo mode. Use when the user types /bioinfo, asks for "bioinfo mode", or whenever a project contains a .bioinfo/ folder (the session hook announces it). Drives any bioinformatics coding task (script, Nextflow pipeline, RNA-seq, genomics, metabolomics, tool for colleagues) through 7 gated phases - specification, plan, tests first (RED), code (GREEN) with developer docs, verification, scientific review, reproducibility with an HTML report - explains every step to the user, and calls the bioinfo-* skills at the right time.
 ---
 
 # Bioinfo mode — coordinator
@@ -15,12 +15,12 @@ In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausib
 
 ## Getting started
 
-1. Use the state script `scripts/bioinfo_state.py` in this skill's folder (its absolute path is also printed by the hooks on every message, line "State command"). Below, `STATE` means `python3 "<absolute path>/bioinfo_state.py"`. Subcommands: `init`, `setup`, `status`, `test`, `check`, `advance`, `report`, `new`.
+1. Use the state script `scripts/bioinfo_state.py` in this skill's folder (its absolute path is also printed by the hooks on every message, line "State command"). Below, `STATE` means the exact command printed on the hooks' "State command" line: `"<python>" -X utf8 "<absolute path>/bioinfo_state.py"` (the interpreter that runs the plugin; in PowerShell, prefix it with `& `). You may append `2>&1 | tail -n 50`; any other chaining is blocked. Subcommands: `init`, `setup`, `status`, `test`, `check`, `advance`, `report`, `new`.
 2. If the project has no `.bioinfo/`: ask in one sentence for the task description if it is unclear, then run `STATE init "<task>"` from the project root (the git root).
 3. Right after `init`, if it reports missing tools (or before the first `test`), run `STATE setup`: it creates or completes the project environment with **uv** (`uv add --dev` when `pyproject.toml` has a `[project]` table, otherwise `uv venv` + `uv pip install`) with pytest, hypothesis, ruff, mypy, pandera, pydantic, and points `.bioinfo/config.json` at `.venv`. For R and Nextflow it checks testthat, lintr, nextflow, nf-test and says how to install what is missing. Never `pip install` into the user's global or conda base environment.
-4. Offer, if absent, the templates in the plugin's `templates/` folder (`../../templates/` from this skill): project `CLAUDE.md`, `pyproject-snippet.toml` (strict pytest/mypy/ruff), `pre-commit-config.yaml`, `github-actions.yml` or `gitlab-ci.yml`. `conftest.py` is copied in phase 2 (it is a test file). Suggest committing `.bioinfo/SPEC.md`, `PLAN.md`, `REVIEW.md`, `REPRO.md` and `journal.md` with the project.
+4. Offer, if absent, the templates in the plugin's `templates/` folder (`../../templates/` from this skill): project `CLAUDE.md`, `pyproject-snippet.toml` (strict pytest/mypy/ruff), `pre-commit-config.yaml`, `github-actions.yml` or `gitlab-ci.yml`. `conftest.py` is copied in phase 2 (it is a test file). Suggest committing everything in `.bioinfo/` (SPEC, PLAN, DECISIONS, REVIEW, REPRO, REPORT, `config.json`, `state.json`, `journal.md`) with the project; only `.bioinfo/state.tmp` is ignored.
 5. If `.bioinfo/` exists: `STATE status` and resume at the reported phase. Never redo an approved phase without reason.
-6. If the previous task is done (phase 7): `STATE new "<task>"`.
+6. If the previous task is done (phase 7): `STATE new "<task>"`. To abandon an unfinished task, only the user can decide: they type `override: <reason>`, then `STATE new "<task>"` archives the old task as abandoned.
 
 ## The 7 phases
 
@@ -42,7 +42,7 @@ Move between phases **only** with `STATE advance`. If it refuses, read the list 
 
 - An approval exists only if **the user** sends a message that **starts with "approved"** (the hook records it). Never write to `.bioinfo/state.json`, never claim an approval happened.
 - Before asking for approval: give a **short summary** of what is to be approved (and the file path), with the **assumptions to confirm** first, then end with: "If this looks right, reply starting with **approved**; otherwise tell me what to change."
-- If an approved document (SPEC, PLAN, tests) must change later: say so, show the diff, and ask for approval again. An edit after approval invalidates the gate (timestamps are compared).
+- If an approved document (SPEC, PLAN, tests) must change later: say so, show the diff, and ask for approval again. Contents are compared, not dates: any edit to an approved document, and any added, modified or removed test file, test data file, snapshot or test configuration (`pytest.ini`, `tox.ini`, `setup.cfg`, `nf-test.config`, `[tool.pytest]` in `pyproject.toml`) blocks every gate from phase 3 on until the user approves again. The gate lists the changes; show them to the user. When the user approves, the hook shows them what the approval covers.
 
 ## Overrides, pause
 

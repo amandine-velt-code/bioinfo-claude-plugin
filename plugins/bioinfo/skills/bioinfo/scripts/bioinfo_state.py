@@ -10,21 +10,27 @@ Commands (run from the project root):
     setup             create/complete the project environment with uv
                       (pytest, ruff, mypy, hypothesis, pandera, pydantic) and
                       point .bioinfo/config.json at it
-    new "<task>"      archive the finished task and start a new one
+    new "<task>"      archive the finished (or abandoned by override) task and start a new one
     status            show the current phase and what is missing to move on
     test              run the test commands and record the result
-    check             run tests + lint + type checks and record the result
+    check             run tests + lint + type checks + doc coverage and record the result
     advance           move to the next phase if the gate is passed
     report            build the self-contained HTML analysis report in reports/
 
 User approvals, overrides and pauses are NOT available from the command line:
 only the UserPromptSubmit hook records them, from what the user types.
 
-Standard library only (Python >= 3.8).
+Freshness is decided by content fingerprints (sha256), not by file times: an
+approval freezes the exact content of the approved document or of the whole
+test surface (test code, test data, snapshots, test configuration), and a run
+is current only while the code it ran on is unchanged.
+
+Standard library only (Python >= 3.9).
 """
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
 import os
 import re
@@ -38,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docs_check  # noqa: E402
 import report_html  # noqa: E402
 
+STATE_VERSION = 2
 STATE_DIR = ".bioinfo"
 STATE_FILE = "state.json"
 CONFIG_FILE = "config.json"
@@ -55,8 +62,14 @@ PHASES = [
     "Done",
 ]
 DONE = len(PHASES) - 1
+APPROVED_DOC = {0: "SPEC.md", 1: "PLAN.md", 5: "REVIEW.md"}
+REPORT_INPUTS = ("REPORT.md", "DECISIONS.md", "REVIEW.md", "REPRO.md")
 
 PY_DEV_TOOLS = ["pytest", "hypothesis", "ruff", "mypy", "pandera", "pydantic"]
+PROJECT_PYTHON = "3.12"  # default for a new project .venv when the project pins nothing
+
+R_TEST_CMD = "Rscript -e \"testthat::test_dir('tests/testthat', stop_on_failure = TRUE)\""
+R_LINT_CMD = "Rscript -e \"quit(status = length(lintr::lint_dir('R')) > 0)\""
 
 CODE_EXT = {
     ".py", ".pyx", ".r", ".rmd", ".qmd", ".nf", ".smk", ".sh", ".bash",
@@ -72,6 +85,10 @@ DEFAULT_IGNORE_DIRS = {
 CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".hypothesis",
               ".nf-test", ".Rproj.user"}
 TEST_DIR_NAMES = {"tests", "test", "testthat", "testdata", "fixtures"}
+# Files at the project root that configure how tests run: part of the approved tests.
+TEST_CONFIG_FILES = ("pytest.ini", "tox.ini", "setup.cfg", "nf-test.config")
+PYPROJECT_TEST_KEY = "pyproject.toml [tool.pytest]"
+BIG_FILE = 5 * 1024 * 1024  # above: fingerprint by size + mtime instead of content
 
 
 # --------------------------------------------------------------------------
@@ -90,12 +107,23 @@ def iso_to_ts(value: Optional[str]) -> float:
         return 0.0
 
 
+def native_path(raw: str) -> str:
+    """Git Bash `/c/Users/x` -> `C:/Users/x` on Windows; backslashes -> `/` elsewhere."""
+    raw = raw.strip()
+    if os.name == "nt":
+        m = re.match(r"^/([a-zA-Z])(/.*)?$", raw)
+        if m:
+            raw = m.group(1).upper() + ":" + (m.group(2) or "/")
+        return raw
+    return raw.replace("\\", "/")
+
+
 def find_root(start: Optional[str] = None) -> Optional[Path]:
     """Root of the project in bioinfo mode (directory holding .bioinfo/state.json)."""
     candidates: List[Path] = []
     env_dir = os.environ.get("CLAUDE_PROJECT_DIR")
     if start:
-        candidates.append(Path(start))
+        candidates.append(Path(native_path(start)))
     if env_dir:
         candidates.append(Path(env_dir))
     candidates.append(Path.cwd())
@@ -116,13 +144,19 @@ def state_path(root: Path) -> Path:
 
 def load_state(root: Path) -> Dict[str, Any]:
     with open(state_path(root), encoding="utf-8") as fh:
-        return json.load(fh)
+        state = json.load(fh)
+    if int(state.get("version", 1)) < STATE_VERSION:
+        state = migrate_v1(root, state)
+        save_state(root, state)
+        journal(root, "State migrated from version 1 to version 2 (content fingerprints); "
+                      "approvals and runs that were still valid were kept.")
+    return state
 
 
 def save_state(root: Path, state: Dict[str, Any]) -> None:
     path = state_path(root)
     tmp = path.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(state, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     os.replace(tmp, path)
@@ -140,13 +174,13 @@ def load_config(root: Path) -> Dict[str, Any]:
 
 
 def save_config(root: Path, cfg: Dict[str, Any]) -> None:
-    with open(root / STATE_DIR / CONFIG_FILE, "w", encoding="utf-8") as fh:
+    with open(root / STATE_DIR / CONFIG_FILE, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
 
 
 def journal(root: Path, message: str) -> None:
-    with open(root / STATE_DIR / JOURNAL_FILE, "a", encoding="utf-8") as fh:
+    with open(root / STATE_DIR / JOURNAL_FILE, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(f"- {now_iso()} — {message}\n")
 
 
@@ -156,17 +190,26 @@ def plugin_root() -> Path:
 
 
 def script_cmd() -> str:
-    return f'python3 "{Path(__file__).resolve()}"'
+    """The exact command Claude should use: this interpreter, in UTF-8 mode."""
+    exe = Path(sys.executable).as_posix()
+    return f'"{exe}" -X utf8 "{Path(__file__).resolve().as_posix()}"'
+
+
+def display_path(root: Path, path: Path) -> str:
+    parts = rel_parts(root, path)
+    return "/".join(parts) if parts is not None else str(path)
 
 
 # --------------------------------------------------------------------------
 # File classification
 # --------------------------------------------------------------------------
-def rel_parts(root: Path, path: Path) -> Tuple[str, ...]:
+def rel_parts(root: Path, path: Path) -> Optional[Tuple[str, ...]]:
+    """Path parts relative to the project root, or None if outside the project."""
+    path = Path(native_path(str(path)))
     try:
         return path.resolve().relative_to(root.resolve()).parts
-    except ValueError:
-        return path.parts
+    except (ValueError, OSError):
+        return None
 
 
 def is_code_file(path: Path) -> bool:
@@ -176,22 +219,29 @@ def is_code_file(path: Path) -> bool:
     return path.suffix.lower() in CODE_EXT
 
 
-def is_test_file(root: Path, path: Path) -> bool:
-    name = path.name.lower()
+def _is_test_parts(parts: Tuple[str, ...]) -> bool:
+    name = parts[-1].lower()
     if name.startswith(("test_", "test-")):
         return True
     if name.endswith(("_test.py", "_test.r", ".nf.test", ".test.nf")):
         return True
     if name in {"conftest.py", "setup.r", "helper.r"}:
         return True
-    parts = [p.lower() for p in rel_parts(root, path)[:-1]]
-    return any(p in TEST_DIR_NAMES for p in parts)
+    return any(p.lower() in TEST_DIR_NAMES for p in parts[:-1])
+
+
+def is_test_file(root: Path, path: Path) -> bool:
+    parts = rel_parts(root, path)
+    return bool(parts) and _is_test_parts(parts)  # type: ignore[arg-type]
 
 
 def classify(root: Path, path: Path) -> str:
-    """Return 'state', 'config', 'bioinfo_doc', 'test', 'source' or 'other'."""
+    """Return 'state', 'config', 'bioinfo_doc', 'test', 'source' or 'other'.
+    Files outside the project are 'other': they are not the project's code."""
     parts = rel_parts(root, path)
-    if parts and parts[0] == STATE_DIR:
+    if not parts:
+        return "other"
+    if parts[0] == STATE_DIR:
         if len(parts) == 2 and parts[1] in (STATE_FILE, "state.tmp", JOURNAL_FILE):
             return "state"
         if len(parts) == 2 and parts[1] == CONFIG_FILE:
@@ -199,11 +249,11 @@ def classify(root: Path, path: Path) -> str:
         if len(parts) >= 2 and parts[1] == "history":
             return "state"
         return "bioinfo_doc"
-    if parts and parts[0] in {".venv", "venv"}:
+    if parts[0] in {".venv", "venv"}:
         return "other"
-    if is_test_file(root, path):
+    if _is_test_parts(parts):
         return "test"
-    if is_code_file(path):
+    if is_code_file(Path(parts[-1])):
         return "source"
     return "other"
 
@@ -235,7 +285,7 @@ def scan(root: Path) -> Dict[str, Any]:
     for p in iter_tracked(root, cfg.get("ignore_dirs", [])):
         kind = classify(root, p)
         if kind == "test":
-            tests.append(p)  # test code and test data both count for freshness
+            tests.append(p)  # test code and test data both belong to the test surface
         elif kind == "source":
             sources.append(p)
 
@@ -254,8 +304,108 @@ def scan(root: Path) -> Dict[str, Any]:
         "tests_mtime": newest(tests),
         "sources_mtime": newest(sources),
         "test_files": [p for p in tests if is_code_file(p)],
+        "test_all": tests,
         "source_files": sources,
     }
+
+
+def has_code(root: Path) -> bool:
+    info = scan(root)
+    return bool(info["test_all"] or info["source_files"])
+
+
+# --------------------------------------------------------------------------
+# Content fingerprints
+# --------------------------------------------------------------------------
+def file_digest(path: Path) -> str:
+    try:
+        st = path.stat()
+        if st.st_size > BIG_FILE:
+            return f"size={st.st_size};mtime_ns={st.st_mtime_ns}"
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return "unreadable"
+
+
+def _rel(root: Path, path: Path) -> str:
+    return path.resolve().relative_to(root.resolve()).as_posix()
+
+
+def pyproject_test_section(root: Path) -> Optional[str]:
+    pp = root / "pyproject.toml"
+    if not pp.is_file():
+        return None
+    lines, keep = [], False
+    for line in pp.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.lstrip().startswith("["):
+            keep = line.strip().startswith(("[tool.pytest", "[[tool.pytest"))
+        if keep:
+            lines.append(line.rstrip())
+    return "\n".join(lines).strip() or None
+
+
+def test_surface(root: Path, info: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    """Everything that decides what the tests check: test code, test data, snapshots,
+    and the test configuration. Maps a project-relative name to a content digest."""
+    info = info or scan(root)
+    surface = {_rel(root, p): file_digest(p) for p in info["test_all"]}
+    for name in TEST_CONFIG_FILES:
+        p = root / name
+        if p.is_file():
+            surface[name] = file_digest(p)
+    section = pyproject_test_section(root)
+    if section:
+        surface[PYPROJECT_TEST_KEY] = hashlib.sha256(section.encode("utf-8")).hexdigest()
+    return surface
+
+
+def fingerprint(mapping: Dict[str, str]) -> str:
+    h = hashlib.sha256()
+    for k in sorted(mapping):
+        h.update(f"{k}\0{mapping[k]}\n".encode("utf-8"))
+    return h.hexdigest()
+
+
+def code_fingerprints(root: Path) -> Tuple[str, str]:
+    """(tests fingerprint, tests + sources fingerprint)."""
+    info = scan(root)
+    tests = test_surface(root, info)
+    sources = {_rel(root, p): file_digest(p) for p in info["source_files"]}
+    return fingerprint(tests), fingerprint({**tests, **{"src:" + k: v
+                                                        for k, v in sources.items()}})
+
+
+def doc_digest(root: Path, name: str) -> Optional[str]:
+    p = doc_path(root, name)
+    return file_digest(p) if p.is_file() else None
+
+
+def surface_diff(approved: Optional[Dict[str, str]], current: Dict[str, str]) -> List[str]:
+    approved = approved or {}
+    out = [f"{k} (modified)" for k in sorted(current) if k in approved and approved[k] != current[k]]
+    out += [f"{k} (removed)" for k in sorted(approved) if k not in current]
+    out += [f"{k} (added)" for k in sorted(current) if k not in approved]
+    return out
+
+
+def report_fingerprint(root: Path, code_fp: str) -> str:
+    docs = {n: doc_digest(root, n) or "-" for n in REPORT_INPUTS}
+    return fingerprint({**docs, "code": code_fp})
+
+
+def run_is_current(root: Path, state: Dict[str, Any], key: str, tests_only: bool = False,
+                   any_exit: bool = False) -> bool:
+    """True if the recorded run `key` exists, is green (unless any_exit, or for red_run),
+    and ran on exactly the current code (or the current tests, with tests_only)."""
+    run = state.get(key)
+    if not run:
+        return False
+    if key != "red_run" and not any_exit and run.get("exit") != 0:
+        return False
+    tests_fp, code_fp = code_fingerprints(root)
+    if tests_only:
+        return run.get("tests_fingerprint") == tests_fp
+    return run.get("fingerprint") == code_fp
 
 
 # --------------------------------------------------------------------------
@@ -263,6 +413,10 @@ def scan(root: Path) -> Dict[str, Any]:
 # --------------------------------------------------------------------------
 def venv_bin(root: Path) -> Path:
     return root / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+
+
+def venv_exe(root: Path, name: str) -> Path:
+    return venv_bin(root) / (name + (".exe" if os.name == "nt" else ""))
 
 
 def detect_languages(root: Path) -> List[str]:
@@ -283,12 +437,15 @@ def detect_languages(root: Path) -> List[str]:
 
 
 def python_cmds(root: Path) -> Dict[str, List[str]]:
-    vb = venv_bin(root)
-    if (vb / "python").exists() or (vb / "python.exe").exists():
-        rel = os.path.relpath(vb, root)
-        py, ruff, mypy = f"{rel}/python", f"{rel}/ruff", f"{rel}/mypy"
+    """Commands valid in the platform shell used by `test`/`check` (sh, or cmd.exe on
+    Windows): native separators, no single quotes."""
+    if venv_exe(root, "python").exists():
+        def tool(name: str) -> str:
+            return os.path.relpath(venv_exe(root, name), root)
+        py, ruff, mypy = tool("python"), tool("ruff"), tool("mypy")
     else:
-        py, ruff, mypy = "python3", "ruff", "mypy"
+        py = "python" if os.name == "nt" else "python3"
+        ruff, mypy = "ruff", "mypy"
     target = "src" if (root / "src").is_dir() else "."
     return {
         "test_cmds": [f"{py} -m pytest -q"],
@@ -304,9 +461,8 @@ def detect_config(root: Path) -> Dict[str, Any]:
         for k, v in python_cmds(root).items():
             cfg[k] += v
     if "r" in langs:
-        cfg["test_cmds"].append(
-            "Rscript -e 'testthat::test_dir(\"tests/testthat\", stop_on_failure = TRUE)'")
-        cfg["lint_cmds"].append("Rscript -e 'quit(status = length(lintr::lint_dir(\"R\")) > 0)'")
+        cfg["test_cmds"].append(R_TEST_CMD)
+        cfg["lint_cmds"].append(R_LINT_CMD)
     if "nextflow" in langs:
         cfg["test_cmds"].append("nf-test test")
         cfg["lint_cmds"].append("nextflow lint .")
@@ -327,15 +483,15 @@ def doc_path(root: Path, name: str) -> Path:
     return root / STATE_DIR / name
 
 
-def approval_after(state: Dict[str, Any], phase: int, mtime: float) -> bool:
-    ts = iso_to_ts(state.get("approvals", {}).get(str(phase)))
-    return ts > 0 and ts + 1 >= mtime
+def doc_approved(root: Path, state: Dict[str, Any], phase: int, name: str) -> bool:
+    entry = state.get("approvals", {}).get(str(phase))
+    return isinstance(entry, dict) and entry.get("docs", {}).get(name) == doc_digest(root, name)
 
 
-def run_fresh(run: Optional[Dict[str, Any]], *mtimes: float) -> bool:
-    if not run:
-        return False
-    return iso_to_ts(run.get("time")) + 1 >= max(mtimes or (0.0,))
+def tests_changes(root: Path, state: Dict[str, Any],
+                  surface: Optional[Dict[str, str]] = None) -> List[str]:
+    approved = (state.get("tests_approved") or {}).get("manifest")
+    return surface_diff(approved, surface if surface is not None else test_surface(root))
 
 
 def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
@@ -343,7 +499,6 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
     phase = int(state.get("phase", 0))
     problems: List[str] = []
     info = scan(root)
-    code_mtime = max(info["tests_mtime"], info["sources_mtime"])
 
     def need_doc(name: str) -> Optional[Path]:
         p = doc_path(root, name)
@@ -356,82 +511,142 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
             problems.append(f"`.bioinfo/{name}` still contains “{PLACEHOLDER}”.")
         return p
 
-    def need_approval(mtime: float, what: str) -> None:
-        if not approval_after(state, phase, mtime):
+    def need_doc_approval(name: str, what: str) -> None:
+        if not doc_approved(root, state, phase, name):
             problems.append(
-                f"User approval missing for {what} (the user must send a message "
-                "starting with “approved”).")
+                f"User approval missing for {what} as it is now (the user must send a message "
+                "starting with “approved” after its last edit).")
 
-    if phase == 0:
-        p = need_doc("SPEC.md")
-        if p:
-            need_approval(p.stat().st_mtime, "the specification")
-    elif phase == 1:
-        p = need_doc("PLAN.md")
-        if p:
-            need_approval(p.stat().st_mtime, "the plan")
-    elif phase == 2:
+    def need_tests_approval() -> None:
+        changes = tests_changes(root, state)
+        if not state.get("tests_approved"):
+            listed = ", ".join(c.rsplit(" (", 1)[0] for c in changes[:10]) or "none yet"
+            problems.append("User approval missing for the tests (the user must send a "
+                            f"message starting with “approved” after seeing them): {listed}.")
+        elif changes:
+            problems.append(
+                "Tests changed since the user approved them: show the diff to the user and get "
+                "a new “approved”. Changes: " + ", ".join(changes) + ".")
+
+    def need_run(key: str, label: str) -> None:
+        run = state.get(key)
+        if not run or run.get("exit") != 0:
+            problems.append(f"`{label}` is not green: run `{label}` until it passes.")
+        elif not run_is_current(root, state, key):
+            problems.append(f"Code changed since the last green `{label}`: run it again.")
+
+    if phase in APPROVED_DOC:
+        what = {0: "the specification", 1: "the plan", 5: "the scientific review"}[phase]
+        if need_doc(APPROVED_DOC[phase]):
+            need_doc_approval(APPROVED_DOC[phase], what)
+    if phase == 2:
         if info["n_test_files"] == 0:
             problems.append("No test file found.")
         red = state.get("red_run")
         if not red:
             problems.append("No RED run recorded: run `test` and confirm the failure.")
-        elif not run_fresh(red, info["tests_mtime"]):
+        elif not run_is_current(root, state, "red_run", tests_only=True):
             problems.append("Tests changed since the last RED run: run `test` again.")
-        need_approval(info["tests_mtime"], "the tests")
+        need_tests_approval()
     elif phase == 3:
-        last = state.get("last_test")
-        if not last or last.get("exit") != 0:
-            problems.append("Tests are not green: run `test` until they pass.")
-        elif not run_fresh(last, code_mtime):
-            problems.append("Code changed since the last green run: run `test` again.")
-        approved_tests = iso_to_ts(state.get("approvals", {}).get("2"))
-        if info["tests_mtime"] > approved_tests + 1 and not approval_after(
-                state, 3, info["tests_mtime"]):
-            problems.append(
-                "Tests were modified after they were approved: show the test diff to "
-                "the user and get a new “approved”.")
+        need_run("last_test", "test")
     elif phase in (4, 6):
-        last = state.get("last_check")
-        if not last or last.get("exit") != 0:
-            problems.append("Full verification is not green: run `check`.")
-        elif not run_fresh(last, code_mtime):
-            problems.append("Code changed since the last green `check`: run it again.")
-        if phase == 6:
-            need_doc("REPRO.md")
-            rep_md = need_doc("REPORT.md")
-            rep_state = state.get("report")
-            if rep_md:
-                sources = [rep_md] + [doc_path(root, n) for n in
-                                      ("DECISIONS.md", "REVIEW.md", "REPRO.md")]
-                newest_doc = max((x.stat().st_mtime for x in sources if x.is_file()), default=0)
-                if not rep_state or not Path(rep_state.get("path", "")).is_file():
-                    problems.append("HTML report not generated: run `report`.")
-                elif not run_fresh(rep_state, newest_doc, code_mtime):
-                    problems.append("The HTML report is older than REPORT.md, the other "
-                                    ".bioinfo documents or the code: run `report` again.")
-    elif phase == 5:
-        p = need_doc("REVIEW.md")
-        if p:
-            need_approval(p.stat().st_mtime, "the scientific review")
+        need_run("last_check", "check")
+    if phase >= 3:
+        need_tests_approval()
+    if phase == 5:
         dec = doc_path(root, "DECISIONS.md")
-        dec_text = re.sub(r"<!--.*?-->", "", dec.read_text(encoding="utf-8"), flags=re.DOTALL) \
-            if dec.is_file() else ""
+        dec_text = re.sub(r"<!--.*?-->", "", dec.read_text(encoding="utf-8", errors="replace"),
+                          flags=re.DOTALL) if dec.is_file() else ""
         if not re.search(r"^###\s+D\d+", dec_text, re.MULTILINE):
             problems.append("`.bioinfo/DECISIONS.md` has no recorded decision (### D1 …).")
+    if phase == 6:
+        need_doc("REPRO.md")
+        if need_doc("REPORT.md"):
+            rep = state.get("report")
+            if not rep or not (root / rep.get("path", "")).is_file():
+                problems.append("HTML report not generated: run `report`.")
+            elif rep.get("fingerprint") != report_fingerprint(root, code_fingerprints(root)[1]):
+                problems.append("The HTML report is older than REPORT.md, the other "
+                                ".bioinfo documents or the code: run `report` again.")
     return problems
+
+
+# --------------------------------------------------------------------------
+# Migration from state version 1 (file times) to version 2 (content fingerprints)
+# --------------------------------------------------------------------------
+def migrate_v1(root: Path, old: Dict[str, Any]) -> Dict[str, Any]:
+    """Apply the version 1 time-based rules one last time, keep what they still accepted,
+    and record it as content fingerprints."""
+    info = scan(root)
+    tests_mtime = info["tests_mtime"]
+    code_mtime = max(tests_mtime, info["sources_mtime"])
+    tests_fp, code_fp = code_fingerprints(root)
+    surface = test_surface(root, info)
+    state = dict(old)
+    state["version"] = STATE_VERSION
+
+    approvals: Dict[str, Any] = {}
+    test_approval_ts = 0.0
+    for k, t in (old.get("approvals") or {}).items():
+        if isinstance(t, dict):
+            approvals[k] = t
+            continue
+        ts = iso_to_ts(t)
+        entry: Dict[str, Any] = {"time": t, "docs": {}}
+        name = APPROVED_DOC.get(int(k))
+        if name and doc_path(root, name).is_file() and \
+                doc_path(root, name).stat().st_mtime <= ts + 1:
+            entry["docs"][name] = doc_digest(root, name)
+        if int(k) >= 2:
+            test_approval_ts = max(test_approval_ts, ts)
+        approvals[k] = entry
+    state["approvals"] = approvals
+    if test_approval_ts and tests_mtime <= test_approval_ts + 1:
+        state["tests_approved"] = {"time": _dt.datetime.fromtimestamp(test_approval_ts)
+                                   .astimezone().isoformat(timespec="seconds"),
+                                   "manifest": surface}
+    else:
+        state["tests_approved"] = None
+
+    for key, mtime in (("red_run", tests_mtime), ("last_test", code_mtime),
+                       ("last_check", code_mtime)):
+        run = old.get(key)
+        if run:
+            fresh = iso_to_ts(run.get("time")) + 1 >= mtime
+            run = dict(run, fingerprint=code_fp if fresh else None,
+                       tests_fingerprint=tests_fp if fresh else None)
+        state[key] = run
+    rep = old.get("report")
+    if rep:
+        path = Path(rep.get("path", ""))
+        rel = path.relative_to(root).as_posix() if path.is_absolute() and \
+            str(path).startswith(str(root)) else str(path)
+        newest_doc = max((doc_path(root, n).stat().st_mtime for n in REPORT_INPUTS
+                          if doc_path(root, n).is_file()), default=0.0)
+        fresh = iso_to_ts(rep.get("time")) + 1 >= max(newest_doc, code_mtime)
+        state["report"] = {"time": rep.get("time"), "path": rel,
+                           "fingerprint": report_fingerprint(root, code_fp) if fresh else None}
+    return state
 
 
 # --------------------------------------------------------------------------
 # Recorded command runs
 # --------------------------------------------------------------------------
+MISSING_TOOL_RE = re.compile(
+    r"command not found|is not recognized as an internal or external command"
+    r"|n'est pas reconnu en tant que commande|python was not found|python est introuvable"
+    r"|^\S*sh(?:\.exe)?: (?:line )?\d*:? ?\S+: not found",
+    re.IGNORECASE | re.MULTILINE)
+
+
 def run_cmds(root: Path, cmds: List[str], timeout: int) -> Tuple[int, str]:
     worst = 0
     chunks: List[str] = []
     for cmd in cmds:
         try:
             proc = subprocess.run(cmd, shell=True, cwd=root, capture_output=True,
-                                  text=True, timeout=timeout)
+                                  encoding="utf-8", errors="replace", timeout=timeout)
             code = proc.returncode
             out = (proc.stdout or "") + (proc.stderr or "")
         except subprocess.TimeoutExpired:
@@ -442,10 +657,18 @@ def run_cmds(root: Path, cmds: List[str], timeout: int) -> Tuple[int, str]:
     return worst, "\n".join(chunks)
 
 
+def tool_missing(code: int, output: str) -> bool:
+    low = output.lower()
+    return code in (126, 127, 9009) or "[exit 127]" in output or "[exit 9009]" in output \
+        or MISSING_TOOL_RE.search(output) is not None \
+        or any(f"no module named '{t}'" in low or f"no module named {t}" in low
+               for t in PY_DEV_TOOLS)
+
+
 def looks_like_no_tests(code: int, output: str) -> bool:
     low = output.lower()
-    return code in (5, 126, 127) or "no tests ran" in low or "command not found" in low \
-        or "no module named pytest" in low or "collected 0 items" in low
+    return code == 5 or tool_missing(code, output) or "no tests ran" in low \
+        or "collected 0 items" in low
 
 
 # --------------------------------------------------------------------------
@@ -455,8 +678,24 @@ def record_user_event(root: Path, kind: str, detail: str = "") -> str:
     state = load_state(root)
     phase = int(state.get("phase", 0))
     if kind == "approve":
-        state.setdefault("approvals", {})[str(phase)] = now_iso()
-        msg = f"User approval recorded for phase {phase} ({PHASES[phase]})."
+        entry: Dict[str, Any] = {"time": now_iso(), "docs": {}}
+        name = APPROVED_DOC.get(phase)
+        if name and doc_digest(root, name):
+            entry["docs"][name] = doc_digest(root, name)
+        state.setdefault("approvals", {})[str(phase)] = entry
+        msg = f"Approval recorded for phase {phase} ({PHASES[phase]})."
+        if name:
+            msg += f" It covers `.bioinfo/{name}` as it is now."
+        if 2 <= phase < DONE:
+            surface = test_surface(root)
+            changes = tests_changes(root, state, surface)
+            previous = state.get("tests_approved")
+            state["tests_approved"] = {"time": entry["time"], "phase": phase,
+                                       "manifest": surface}
+            if previous is None:
+                msg += f" Tests frozen as approved: {len(surface)} file(s)."
+            elif changes:
+                msg += " Test changes approved: " + ", ".join(changes) + "."
     elif kind == "override":
         state.setdefault("overrides", []).append(
             {"phase": phase, "reason": detail, "time": now_iso(), "used": False})
@@ -502,7 +741,8 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
         lines += [f"  - {p}" for p in problems]
     else:
         lines.append("Gate can be passed: run `advance`.")
-    lines.append(f"State command: {script_cmd()} <status|setup|test|check|advance|report>")
+    lines.append(f"State command: {script_cmd()} <status|setup|test|check|advance|report>"
+                 + (" (in PowerShell, prefix it with `& `)" if os.name == "nt" else ""))
     if not short:
         lines.append(f"Allowed now: {ALLOWED_NOW[phase]}")
     return "\n".join(lines)
@@ -514,7 +754,8 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
 def sh(cmd: List[str], cwd: Path) -> Tuple[int, str]:
     print("$ " + " ".join(cmd), flush=True)
     try:
-        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=1800)
+        proc = subprocess.run(cmd, cwd=cwd, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=1800)
     except FileNotFoundError as exc:
         return 127, str(exc)
     out = (proc.stdout or "") + (proc.stderr or "")
@@ -524,7 +765,7 @@ def sh(cmd: List[str], cwd: Path) -> Tuple[int, str]:
 
 
 def missing_py_tools(root: Path) -> List[str]:
-    py = venv_bin(root) / ("python.exe" if os.name == "nt" else "python")
+    py = venv_exe(root, "python")
     if not py.exists():
         return list(PY_DEV_TOOLS)
     missing = []
@@ -540,6 +781,13 @@ def has_project_table(root: Path) -> bool:
                                       re.MULTILINE) is not None
 
 
+def project_pins_python(root: Path) -> bool:
+    if (root / ".python-version").is_file():
+        return True
+    pp = root / "pyproject.toml"
+    return pp.is_file() and "requires-python" in pp.read_text(encoding="utf-8")
+
+
 def setup_python(root: Path) -> List[str]:
     report: List[str] = []
     uv = shutil.which("uv")
@@ -547,6 +795,11 @@ def setup_python(root: Path) -> List[str]:
     if not missing:
         report.append("Python: .venv already has " + ", ".join(PY_DEV_TOOLS) + ".")
         return report
+    if uv and not (root / ".venv").exists() and not project_pins_python(root):
+        code, _ = sh([uv, "python", "pin", PROJECT_PYTHON], root)
+        if code == 0:
+            report.append(f"Python: project pinned to Python {PROJECT_PYTHON} "
+                          "(.python-version); uv downloads it if needed.")
     if uv and has_project_table(root):
         code, _ = sh([uv, "add", "--dev", *missing], root)
         if code == 0:
@@ -558,7 +811,7 @@ def setup_python(root: Path) -> List[str]:
     if uv:
         if not (root / ".venv").exists():
             sh([uv, "venv", ".venv"], root)
-        code, _ = sh([uv, "pip", "install", "--python", str(venv_bin(root) / "python"),
+        code, _ = sh([uv, "pip", "install", "--python", str(venv_exe(root, "python")),
                       *missing], root)
         report.append(f"Python: {'installed' if code == 0 else 'FAILED to install'} "
                       f"{', '.join(missing)} in .venv with uv"
@@ -566,11 +819,13 @@ def setup_python(root: Path) -> List[str]:
                          " (no [project] in pyproject.toml, so nothing was locked; "
                          "consider `uv init --bare` then `bioinfo setup` again)."))
         return report
-    report.append("Python: uv not found — falling back to venv + pip (slower). "
-                  "Install uv: https://docs.astral.sh/uv/getting-started/installation/")
+    report.append("Python: uv not found — falling back to venv + pip (slower, and the project "
+                  f"uses this interpreter, Python {sys.version_info[0]}.{sys.version_info[1]}, "
+                  f"instead of {PROJECT_PYTHON}). Install uv: "
+                  "https://docs.astral.sh/uv/getting-started/installation/")
     if not (root / ".venv").exists():
         sh([sys.executable, "-m", "venv", ".venv"], root)
-    code, _ = sh([str(venv_bin(root) / "python"), "-m", "pip", "install", "-q", *missing], root)
+    code, _ = sh([str(venv_exe(root, "python")), "-m", "pip", "install", "-q", *missing], root)
     report.append(f"Python: {'installed' if code == 0 else 'FAILED to install'} "
                   f"{', '.join(missing)} in .venv with pip.")
     return report
@@ -587,7 +842,7 @@ def ensure_pytest_pythonpath(root: Path) -> Optional[str]:
     if "[tool.pytest.ini_options]" in text:
         return ("pytest: add `pythonpath = [\"src\"]` under [tool.pytest.ini_options] in "
                 "pyproject.toml if tests cannot import the package.")
-    with open(pp, "a", encoding="utf-8") as fh:
+    with open(pp, "a", encoding="utf-8", newline="\n") as fh:
         fh.write('\n[tool.pytest.ini_options]\npythonpath = ["src"]\ntestpaths = ["tests"]\n')
     return "pytest: added `pythonpath = [\"src\"]` to pyproject.toml (src/ layout)."
 
@@ -604,10 +859,34 @@ def ensure_gitignore(root: Path, entries: List[str]) -> None:
     text = gi.read_text(encoding="utf-8") if gi.exists() else ""
     add = [e for e in entries if e not in text.splitlines()]
     if add:
-        with open(gi, "a", encoding="utf-8") as fh:
+        with open(gi, "a", encoding="utf-8", newline="\n") as fh:
             if text and not text.endswith("\n"):
                 fh.write("\n")
             fh.write("# bioinfo mode\n" + "\n".join(add) + "\n")
+
+
+def point_config_at_venv(root: Path) -> bool:
+    """Rewrite interpreter/tool prefixes of the recorded commands to the project .venv.
+    Never removes or weakens a command."""
+    cfg = load_config(root)
+    new = python_cmds(root)
+    py_new = new["test_cmds"][0][: -len(" -q")]          # "<python> -m pytest"
+    ruff_new = new["lint_cmds"][0][: -len(" check .")]   # "<ruff>"
+    mypy_new = new["type_cmds"][0].rsplit(" ", 1)[0]     # "<mypy>"
+    rules = (("python3 -m pytest", py_new), ("python -m pytest", py_new),
+             ("ruff ", ruff_new + " "), ("mypy ", mypy_new + " "))
+    changed = False
+    for key in ("test_cmds", "lint_cmds", "type_cmds"):
+        cmds = cfg.get(key, [])
+        for i, c in enumerate(cmds):
+            for old, repl in rules:
+                if c.startswith(old) and not c.startswith(repl):
+                    cmds[i] = repl + c[len(old):]
+                    changed = True
+                    break
+    if changed:
+        save_config(root, cfg)
+    return changed
 
 
 def cmd_setup(root: Path) -> int:
@@ -622,29 +901,15 @@ def cmd_setup(root: Path) -> int:
     if "r" in langs:
         report.append(check_tool("R testthat", ["Rscript", "-e", "library(testthat)"]))
         report.append(check_tool("R lintr", ["Rscript", "-e", "library(lintr)"])
-                      + " (install with: Rscript -e 'install.packages(c(\"testthat\","
-                        "\"lintr\"))', or renv::install())")
+                      + " (install with: Rscript -e \"install.packages(c('testthat', "
+                        "'lintr'))\", or renv::install())")
     if "nextflow" in langs:
         report.append(check_tool("Nextflow", ["nextflow", "-version"]))
         report.append(check_tool("nf-test", ["nf-test", "version"]))
-    # Point the recorded commands at the project environment (interpreter paths only).
-    if (root / STATE_DIR / CONFIG_FILE).exists() and "python" in langs:
-        cfg = load_config(root)
-        new = python_cmds(root)
-        changed = False
-        for key in ("test_cmds", "lint_cmds", "type_cmds"):
-            cmds = cfg.get(key, [])
-            for i, c in enumerate(cmds):
-                for tool, repl in (("python3 -m pytest", new["test_cmds"][0].rsplit(" -q", 1)[0]),
-                                   ("ruff ", new["lint_cmds"][0].split(" ", 1)[0] + " "),
-                                   ("mypy ", new["type_cmds"][0].split(" ", 1)[0] + " ")):
-                    if c.startswith(tool) and not c.startswith(repl):
-                        cmds[i] = repl + c[len(tool):]
-                        changed = True
-        if changed:
-            save_config(root, cfg)
-            journal(root, "setup: config.json now uses the project .venv tools")
-            report.append("config.json: commands now use the project .venv.")
+    if (root / STATE_DIR / CONFIG_FILE).exists() and "python" in langs \
+            and point_config_at_venv(root):
+        journal(root, "setup: config.json now uses the project .venv tools")
+        report.append("config.json: commands now use the project .venv.")
     if (root / STATE_DIR).exists():
         journal(root, "setup run: " + " | ".join(report))
     print("\n[bioinfo] Setup report:")
@@ -665,10 +930,13 @@ def copy_template(name: str, dest: Path) -> None:
 
 def fresh_state(task: str) -> Dict[str, Any]:
     return {
-        "version": 1, "task": task, "phase": 0, "created": now_iso(), "paused": False,
-        "approvals": {}, "overrides": [], "red_run": None, "last_test": None,
-        "last_check": None, "report": None,
+        "version": STATE_VERSION, "task": task, "phase": 0, "created": now_iso(),
+        "paused": False, "approvals": {}, "tests_approved": None, "overrides": [],
+        "red_run": None, "last_test": None, "last_check": None, "report": None,
     }
+
+
+TASK_DOCS = ("SPEC.md", "PLAN.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "REPORT.md")
 
 
 def cmd_init(task: str, root: Path) -> int:
@@ -680,7 +948,7 @@ def cmd_init(task: str, root: Path) -> int:
     save_state(root, fresh_state(task))
     if not (bdir / CONFIG_FILE).exists():
         save_config(root, detect_config(root))
-    for doc in ("SPEC.md", "PLAN.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "REPORT.md"):
+    for doc in TASK_DOCS:
         copy_template(doc, bdir / doc)
     journal(root, f"Bioinfo mode activated — task: {task}")
     print(status_text(root))
@@ -693,22 +961,36 @@ def cmd_init(task: str, root: Path) -> int:
 
 def cmd_new(task: str, root: Path) -> int:
     state = load_state(root)
-    if int(state.get("phase", 0)) != DONE:
-        print("The current task is not done. Finish it, or get an override from the "
-              "user, before starting another one.")
-        return 1
+    phase = int(state.get("phase", 0))
+    if phase != DONE:
+        ovr = next((o for o in state.get("overrides", [])
+                    if o["phase"] == phase and not o["used"]), None)
+        if ovr is None:
+            print("The current task is not done. Finish it, or ask the user: they can abandon "
+                  "it by typing `override: <reason>`, then run `new` again.")
+            return 1
+        ovr["used"] = True
+        state["abandoned"] = {"phase": phase, "reason": ovr["reason"], "time": now_iso()}
+        save_state(root, state)
+        journal(root, f"Task abandoned in phase {phase} by user override ({ovr['reason']}).")
     hist = root / STATE_DIR / "history" / _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     hist.mkdir(parents=True)
-    for doc in ("SPEC.md", "PLAN.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "REPORT.md", STATE_FILE):
+    for doc in (*TASK_DOCS, STATE_FILE):
         p = root / STATE_DIR / doc
         if p.exists():
-            shutil.move(str(p), hist / doc)
+            shutil.move(str(p), str(hist / doc))
     save_state(root, fresh_state(task))
-    for doc in ("SPEC.md", "PLAN.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "REPORT.md"):
+    for doc in TASK_DOCS:
         copy_template(doc, root / STATE_DIR / doc)
     journal(root, f"New task: {task} (previous one archived in {hist.name})")
     print(status_text(root))
     return 0
+
+
+def _record_run(root: Path, code: int, cmds: List[str], started: str) -> Dict[str, Any]:
+    tests_fp, code_fp = code_fingerprints(root)  # after the run: snapshots it wrote included
+    return {"time": started, "exit": code, "cmds": cmds, "fingerprint": code_fp,
+            "tests_fingerprint": tests_fp}
 
 
 def cmd_test(root: Path, full: bool = False) -> int:
@@ -721,8 +1003,8 @@ def cmd_test(root: Path, full: bool = False) -> int:
         return 2
     started = now_iso()
     code, out = run_cmds(root, test_cmds, timeout)
-    state["last_test"] = {"time": started, "exit": code, "cmds": test_cmds}
-    record = {"time": started, "exit": code, "cmds": test_cmds}
+    test_code, test_out = code, out
+    extra: List[str] = []
     if full:
         extra = list(cfg.get("lint_cmds", [])) + list(cfg.get("type_cmds", []))
         ecode, eout = run_cmds(root, extra, timeout) if extra else (0, "")
@@ -741,32 +1023,32 @@ def cmd_test(root: Path, full: bool = False) -> int:
             out = out + "\n" + "\n".join(lines)
             if dproblems:
                 code = code or 3
-        state["last_check"] = {"time": started, "exit": code, "cmds": test_cmds + extra}
+    state["last_test"] = _record_run(root, test_code, test_cmds, started)
+    if full:
+        state["last_check"] = _record_run(root, code, test_cmds + extra, started)
     print(out)
-    low = out.lower()
-    tool_missing = "[exit 127]" in out or "command not found" in low or any(
-        f"no module named '{t}'" in low or f"no module named {t}" in low for t in PY_DEV_TOOLS)
-    if not tool_missing and re.search(r"no module named '?[\w.]+", low):
+    missing = tool_missing(code, out)
+    if not missing and re.search(r"no module named '?[\w.]+", out.lower()):
         print("\n[bioinfo] The project's own package cannot be imported by the tests. With a "
               "src/ layout, set `pythonpath = [\"src\"]` in [tool.pytest.ini_options] "
               f"(`{script_cmd()} setup` does it), or add a [build-system] so uv installs the "
               "package. In phase 2 this is an acceptable RED only if the module does not "
               "exist yet.")
-    if tool_missing:
-        print("\n[bioinfo] A tool seems to be missing (exit 127 / module not found). Run "
-              f"`{script_cmd()} setup`. If a command itself must change, only the user may "
+    if missing:
+        print("\n[bioinfo] A tool seems to be missing (command not found / module not found). "
+              f"Run `{script_cmd()} setup`. If a command itself must change, only the user may "
               "edit .bioinfo/config.json after phase 0: tell them, do not work around it.")
     phase = int(state.get("phase", 0))
     if phase == 2 and not full:
-        if code == 0:
+        if test_code == 0:
             print("\n[bioinfo] WARNING: tests already pass in the RED phase. Either they test "
                   "nothing new or the code already exists. Fix them so they fail for the "
                   "right reason.")
-        elif looks_like_no_tests(code, out):
+        elif looks_like_no_tests(test_code, test_out):
             print("\n[bioinfo] This is not a valid RED (no test ran, or a tool is missing). "
                   "Fix the environment or the tests.")
         else:
-            state["red_run"] = record
+            state["red_run"] = state["last_test"]
             print("\n[bioinfo] RED recorded. Check that each test fails for the expected "
                   "reason (missing feature), not because of a typo.")
     save_state(root, state)
@@ -790,12 +1072,16 @@ def cmd_report(root: Path) -> int:
     out = root / "reports" / f"{created}-{slug or 'analysis'}.html"
     info = scan(root)
     started = now_iso()
-    report_html.build_report(root, state, cfg, info["test_files"], docs_check.test_names, out)
-    state["report"] = {"time": started, "path": str(out)}
+    report_html.build_report(root, state, cfg, info["test_files"], docs_check.test_names, out,
+                             check_current=run_is_current(root, state, "last_check"))
+    code_fp = code_fingerprints(root)[1]
+    state["report"] = {"time": started, "path": out.relative_to(root).as_posix(),
+                       "fingerprint": report_fingerprint(root, code_fp)}
     save_state(root, state)
-    journal(root, f"HTML report generated: {out.relative_to(root)}")
-    print(f"[bioinfo] Report written: {out.relative_to(root)} ({out.stat().st_size // 1024} KB, "
-          "self-contained: images are embedded, it can be shared as a single file).")
+    journal(root, f"HTML report generated: {out.relative_to(root).as_posix()}")
+    print(f"[bioinfo] Report written: {out.relative_to(root).as_posix()} "
+          f"({out.stat().st_size // 1024} KB, self-contained: images are embedded, it can be "
+          "shared as a single file).")
     return 0
 
 
@@ -828,6 +1114,11 @@ def cmd_advance(root: Path) -> int:
 
 
 def main(argv: List[str]) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError):
+            pass
     if not argv or argv[0] in {"-h", "--help", "help"}:
         print(__doc__)
         return 0

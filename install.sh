@@ -25,9 +25,14 @@ command -v claude >/dev/null 2>&1 \
   || fail "Claude Code CLI not found. Install it first: https://docs.claude.com/en/docs/claude-code/setup"
 ok "Claude Code found ($(claude --version 2>/dev/null | head -n1))"
 
-command -v python3 >/dev/null 2>&1 \
-  || fail "python3 not found (the plugin hooks need it)."
-ok "python3 found ($(python3 --version 2>&1))"
+PY="" PYV=""
+for cand in python3 python py; do   # python3 may be the Windows Store alias: probe each one
+  if PYV=$("$cand" -c 'import sys; assert sys.version_info >= (3, 9); print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null); then
+    PY=$cand; break
+  fi
+done
+[ -n "$PY" ] || fail "Python 3.9 or newer not found as python3, python or py (the plugin hooks need it)."
+ok "Python found ($PY $PYV)"
 
 if command -v uv >/dev/null 2>&1; then
   ok "uv found ($(uv --version))"
@@ -38,7 +43,8 @@ elif [ "$WITH_UV" -eq 1 ]; then
 else
   warn "uv not found. Recommended for fast project environments:"
   warn "  curl -LsSf https://astral.sh/uv/install.sh | sh   (or re-run this installer with --with-uv)"
-  warn "Without uv, '/bioinfo:setup' falls back to python3 -m venv + pip (slower)."
+  warn "  Windows: powershell -ExecutionPolicy ByPass -c \"irm https://astral.sh/uv/install.ps1 | iex\""
+  warn "Without uv, '/bioinfo:setup' falls back to python -m venv + pip (slower)."
 fi
 
 claude plugin install "$PLUGIN" --marketplace "$REPO" \

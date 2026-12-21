@@ -19,8 +19,8 @@ jobs:
       run:
         shell: bash   # Git Bash on Windows, like Claude Code's hooks
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
       - name: Run the test suite
         run: uv run --python ${{ matrix.python }} pytest -n auto
 
@@ -28,8 +28,8 @@ jobs:
     name: claude plugin validate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - run: npm install -g @anthropic-ai/claude-code

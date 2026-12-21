@@ -11,6 +11,7 @@ repos:
       - id: check-yaml
       - id: check-toml
       - id: end-of-file-fixer
+        exclude: "^tests/data/"         # never touch reference data
       - id: trailing-whitespace
         exclude: "^tests/data/"         # never touch reference data
       - id: mixed-line-ending

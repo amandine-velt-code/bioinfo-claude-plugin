@@ -11,7 +11,7 @@ Iron rule: **production code exists only to make an approved test pass that was 
 
 1. For each PLAN step, write the corresponding test(s) (only test files and test data are allowed in phase 2; the hook blocks everything else).
 2. Run `STATE test`. It must fail **for the right reason**: missing function, result different from the expected one. A syntax error, a broken import inside the test itself, or a missing tool is not a valid RED: fix and re-run. If tools are missing, run the `setup` skill.
-3. Present the tests to the user: what each one checks in one line, the expected values and **how they were computed** (by hand, with a reference tool, from the literature). Ask for "approved".
+3. Present the tests to the user: what each one checks in one line, the expected values and **how they were computed** (by hand, with a reference tool, from the literature). Ask for "approved". Snapshot files (nf-test `.snap`, testthat `_snaps/`) and test configuration are part of the approved tests: show them too.
 4. In phase 3: write the **minimal** code to go green, one step at a time. Refactor only when everything is green.
 5. Document each test, by its exact name, in the `Tests` table of the developer doc page of the script it covers (`bioinfo-docs` skill): what it checks and why it matters. Give each test a descriptive name and a one-line docstring or comment so the page and the code tell the same story. `check` fails if a test is not explained in `docs/dev/`.
 
@@ -89,4 +89,4 @@ nextflow_pipeline {
 - Weak assertions alone: `assert result is not None`, `expect_true(nrow(x) > 0)`.
 - Numeric tolerances chosen to make a test pass: justify them (floating point precision, variability of a stochastic algorithm with a fixed seed).
 - Marking a test `skip`/`xfail` to move on: only with explicit consent and a written reason.
-- Modifying or deleting an approved test to make the code pass (blocked, or detected by the phase 3 gate).
+- Modifying or deleting an approved test to make the code pass. Deleting is blocked; any change to the approved tests (code, data, snapshots, test configuration) is detected by content and blocks every gate from phase 3 on until the user approves it again.

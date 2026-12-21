@@ -34,7 +34,7 @@ A [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) plugin tha
 curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash
 ```
 
-It checks that Claude Code, `python3` and `uv` are available, then installs the plugin. Add `-s -- --with-uv` at the end to also install [uv](https://docs.astral.sh/uv/) if it is missing:
+It checks that Claude Code, Python ≥ 3.9 and `uv` are available, then installs the plugin. Add `-s -- --with-uv` at the end to also install [uv](https://docs.astral.sh/uv/) if it is missing:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash -s -- --with-uv
@@ -55,7 +55,9 @@ claude plugin install bioinfo --marketplace amandine-velt-code/bioinfo-claude-pl
 
 Restart Claude Code after installing.
 
-**Requirements:** [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), `python3` (the hooks use the standard library only), and [uv](https://docs.astral.sh/uv/) (recommended). Everything else is installed per project by `/bioinfo:setup`.
+**Requirements:** [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) on macOS, Linux or Windows; Python ≥ 3.9 on your `PATH` as `python3`, `python` or `py` (the hooks use the standard library only and pick the first one that works); a POSIX `sh` (built in on macOS and Linux; on Windows, Git Bash, installed with [Git for Windows](https://git-scm.com/download/win)); and [uv](https://docs.astral.sh/uv/) (recommended). Everything else is installed per project by `/bioinfo:setup`.
+
+If no usable Python is found, Claude Code shows a warning at the start of the session and the guardrails stay off: nothing is blocked silently.
 
 **Update:** `/plugin marketplace update bioinfo-claude-plugin`
 
@@ -65,6 +67,7 @@ Restart Claude Code after installing.
 
 1. Open Claude Code at the root of your project (ideally a git repository).
 2. Run **`/bioinfo:setup`**. It creates a fast, isolated project environment with **uv** in `.venv`, with the test toolchain: `pytest`, `hypothesis`, `ruff`, `mypy`, `pandera`, `pydantic`.
+   - If your project does not pin a Python version, it pins **Python 3.12** (`.python-version`); uv downloads it if needed. An existing pin is respected.
    - If your project has a `pyproject.toml`, the tools are added with `uv add --dev` and locked in `uv.lock`, so the environment is reproducible.
    - Otherwise they are installed with `uv venv` + `uv pip install`.
    - For R and Nextflow projects, it checks `testthat`, `lintr`, `nextflow` and `nf-test` and tells you what is missing.
@@ -120,8 +123,8 @@ These keywords only work when **you** type them. Claude can neither type them fo
 
 | You write… | Effect |
 |---|---|
-| `approved …` (at the start of a message) | Approves the current phase (spec, plan, tests, review) |
-| `override: <reason>` | Lets **one** unmet gate be passed; logged in the journal |
+| `approved …` (at the start of a message, not a question) | Approves the current phase (spec, plan, tests, review). Claude Code shows you what the approval covers, e.g. the list of test files that changed |
+| `override: <reason>` | Lets **one** unmet gate be passed, or lets Claude abandon an unfinished task and start a new one; logged in the journal |
 | `bioinfo pause` | Suspends the guardrails (e.g. for an unrelated task in the same repo) |
 | `bioinfo resume` | Re-enables them |
 
@@ -133,16 +136,16 @@ Everything is logged in `.bioinfo/journal.md`: approvals, overrides, test result
 
 Claude Code hooks **block** the following actions (and tell Claude what to do instead):
 
-- writing code before the tests have been seen failing and approved — including through the shell (`cat >`, `tee`, `cp`, `mv`, `sed -i`);
+- writing code before the tests have been seen failing and approved — including through the shell, Bash or PowerShell (`cat >`, `tee`, `cp`, `mv`, `sed -i`, `curl -o`, `Set-Content`, `Out-File`…);
 - writing tests before the specification and the plan are approved;
 - editing the state file or forging an approval;
 - changing the test, lint or type-check commands after scoping (`/bioinfo:setup` may only point them at the project environment);
-- deleting an approved test;
+- deleting or moving away an approved test (`rm`, `git rm`, `mv`, `Remove-Item`…);
 - `git commit --no-verify`, or committing while tests are not green and up to date;
 - handing back to you after editing code without re-running the tests;
 - finishing a task without up-to-date developer docs, decision log and HTML report.
 
-If Claude modifies a test that was already approved, it cannot move on without your new approval.
+Approved documents and tests are frozen **by content**, not by date. If anything that decides what the tests check changes after your approval (a test file added, modified or removed, test data, a snapshot, the test configuration in `pytest.ini`, `tox.ini`, `setup.cfg`, `nf-test.config` or `[tool.pytest]` in `pyproject.toml`), no gate can be passed until you approve again, and the list of changes is shown.
 
 These rules only apply to Claude: you always stay in control of your files.
 
@@ -174,6 +177,7 @@ If you have other skills installed (`nextflow`, `pydeseq2`, `genomic-coordinates
 - The hooks protect against agent **drift**, not against deliberate circumvention: shell write detection is heuristic. The final independent safeguard is `pre-commit` plus CI (templates provided).
 - Scientific quality depends on the specification and tests you approve: actually read them.
 - Built for Claude Code; the hooks do not apply in the Claude web app.
+- On Windows the hooks need Git Bash (`sh`). Without it, Claude Code runs hooks in PowerShell, where they fail without blocking anything: install Git for Windows.
 
 ---
 

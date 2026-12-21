@@ -27,7 +27,7 @@ def fake_bin(tmp: Path, working: tuple = ("python",)) -> Path:
                 'echo "Python was not found; run without arguments to install" >&2\n'
                 "exit 9009\n")
         p = d / name
-        p.write_text("#!/bin/sh\n" + body, encoding="utf-8", newline="\n")
+        p.write_bytes(("#!/bin/sh\n" + body).encode("utf-8"))  # LF, Python 3.9-compatible
         p.chmod(0o755)
     return d
 

@@ -20,7 +20,7 @@ The report is for someone who **did not follow the work**: a colleague who will 
    - **Conclusions**, **Limitations** (including any override recorded in the journal).
    - **What you should check yourself**: a concrete checklist for the reader.
    - **How to reproduce**, **Glossary** of the technical terms used.
-3. Run `STATE report`. It renders `reports/<date>-<task>.html`, a single file with embedded images, a navigation sidebar, automatic status cards (verification status, number of tests, code version, overrides), warning banners (overrides, failing checks, uncommitted code), and appendices: decision log, SPEC, REVIEW, REPRO, developer docs index, test inventory, full journal.
+3. Commit the code and the `.bioinfo` documents first (otherwise the report shows the code version as modified), then run `STATE report`. It renders `reports/<date>-<task>.html`, a single file with embedded images, a navigation sidebar, automatic status cards (verification status, number of tests, code version, overrides), warning banners (overrides, failing checks, uncommitted code), and appendices: decision log, SPEC, REVIEW, REPRO, developer docs index, test inventory, full journal.
 4. Open the HTML (or describe its sections) and check it reads well: no broken image, no unexplained jargon, every number traceable to an output. Fix REPORT.md and run `STATE report` again; the phase 6 gate requires the report to be more recent than REPORT.md, the other `.bioinfo` documents and the code.
 5. Tell the user where the file is and suggest committing it (or attaching it to a lab notebook / sharing it).
 

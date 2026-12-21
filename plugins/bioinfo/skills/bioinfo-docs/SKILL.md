@@ -11,7 +11,7 @@ The people who will use, review or take over this code may not have watched Clau
 
 - Location: `docs/dev/<path of the script>.md` — e.g. `src/mypkg/coords.py` → `docs/dev/src/mypkg/coords.py.md`, `bin/count.R` → `docs/dev/bin/count.R.md`, `modules/align/main.nf` → `docs/dev/modules/align/main.nf.md`. Empty files, `__init__.py` and `conftest.py` are exempt.
 - Start from the template `templates/DEV_DOC.md` of the plugin (`../../templates/DEV_DOC.md` from this skill).
-- Required sections (headings): **Purpose, Inputs, Outputs, Usage, Tests**. Recommended: How it works, Errors and edge cases, Limitations.
+- Write the page **in English**. Required sections, with these exact English headings (`check` looks for them): **Purpose, Inputs, Outputs, Usage, Tests**. Recommended: How it works, Errors and edge cases, Limitations.
 - **Inputs / Outputs**: format, required columns or fields, units, coordinate convention, example file (a test data file is ideal).
 - **Usage**: a command that actually runs (copy it from a test or a real run).
 - **Tests**: a table listing **every test** covering this script by its exact name (`test_…` function, `test_that("…")` description, nf-test `test("…")` name), with what it checks and why it matters, in plain words. `check` fails if a test name does not appear in any page of `docs/dev/`.

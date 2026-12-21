@@ -1,0 +1,60 @@
+# Changelog
+
+All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
+
+## 0.4.0 — 2026-12-21
+
+Portability (macOS, Linux, native Windows) and stronger guarantees on approved tests.
+
+### Added
+- Hook launcher `hooks/run-hook.sh`: picks the first working Python ≥ 3.9 among `python3`,
+  `python` and `py` (skips the Windows Store alias), caches it in `$CLAUDE_PLUGIN_DATA`, runs
+  hooks in UTF-8 mode. Without a usable Python, a warning is shown at session start and nothing
+  is blocked.
+- Guardrails for the **PowerShell** tool (`Set-Content`, `Out-File`, `Copy-Item`,
+  `Remove-Item`…).
+- Approved tests are frozen **by content** (state format version 2): adding, modifying or
+  removing a test file, test data, snapshot or test configuration (`pytest.ini`, `tox.ini`,
+  `setup.cfg`, `nf-test.config`, `[tool.pytest]` in `pyproject.toml`) blocks every gate from
+  phase 3 on until the user approves again. Gates list the changes.
+- The user sees what each approval covers (`systemMessage`), and is warned when a message
+  looks like an approval but is not one (`approve?`).
+- `new` can abandon an unfinished task after a user `override:`; it is archived as abandoned.
+- `setup` pins Python 3.12 for a new project environment when the project pins nothing.
+- Plugin test suite (pytest) and GitHub Actions CI on ubuntu, macOS and Windows with
+  Python 3.9 and 3.13.
+
+### Changed
+- Freshness of approvals, test runs and the HTML report is decided by content fingerprints
+  (sha256), not file times: `touch` or `git checkout` no longer invalidate anything, and runs
+  that write snapshots (nf-test, testthat) stay current. Version 1 states are migrated
+  automatically, keeping what the old rules still accepted.
+- Only `approved` / `validé` at the start of a message, not followed by `?`, is an approval.
+- The state command shown to Claude is the interpreter that runs the plugin, with `-X utf8`;
+  it may be followed by `2>&1 | tail -n 50`.
+- Generated `.venv` and R commands work in both POSIX shells and `cmd.exe`.
+- Shell analysis works per command segment: copies into a directory, `cp -t`, `curl -o`,
+  `wget -O`, `perl -i`, every file of `sed -i` are detected; `grep`/`cat` of the state script
+  and `grep "approvals"` are allowed; `rm` is only checked against its own arguments; deleting
+  a directory that contains approved tests is blocked.
+- The HTML report says "Not verified (out of date)" when the code changed after the last
+  `check`. Links are restricted to web, mail, anchors and relative paths; only images inside
+  the project are embedded.
+- `docs_check` matches test names as whole words. Developer doc pages are written in English
+  with the five required English headings.
+- `pre-commit` template: `end-of-file-fixer` no longer touches `tests/data/`.
+
+### Fixed
+- Hooks were inert on Windows (`python3` is the Store alias there).
+- A missing interpreter (exit 9009, "not recognized", `sh: …: not found`) was recorded as a
+  valid RED.
+- French keywords (`validé`, `dérogation`) were ignored on Windows, and `check` crashed with a
+  `UnicodeEncodeError` (cp1252 console).
+- `.venv\Scripts/python` commands did not run under `cmd.exe`.
+- Files outside the project (scratch scripts in a temp folder) were treated as project code.
+- A sibling folder sharing the project's name prefix caused an internal hook error.
+
+## 0.3.0
+
+Enforced developer documentation (`docs/dev/`), decision log (`DECISIONS.md`) and
+self-contained HTML analysis report.

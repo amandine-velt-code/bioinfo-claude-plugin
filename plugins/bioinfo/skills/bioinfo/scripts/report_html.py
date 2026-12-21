@@ -26,6 +26,21 @@ from typing import Any, Callable, Dict, List, Optional
 # Minimal Markdown → HTML
 # --------------------------------------------------------------------------
 LIST_RE = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
+SAFE_HREF_RE = re.compile(r"^(?:https?:|mailto:|#|[^:]*$)", re.IGNORECASE)
+
+
+def _unescape(text: str) -> str:
+    return html.unescape(text)
+
+
+def _attr(text: str) -> str:
+    """Escape a value for a double-quoted attribute (input may already contain entities)."""
+    return html.escape(html.unescape(text), quote=True)
+
+
+def _safe_href(url: str) -> str:
+    """Only web, mail, anchor and relative links: no javascript:, data:, file: …"""
+    return url if SAFE_HREF_RE.match(url.strip()) else "#"
 
 
 def _inline(text: str, img: Callable[[str], str]) -> str:
@@ -37,10 +52,13 @@ def _inline(text: str, img: Callable[[str], str]) -> str:
 
     text = re.sub(r"`([^`]+)`", keep_code, text)
     text = html.escape(text, quote=False)
-    text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)",
-                  lambda m: f'<img alt="{html.escape(m.group(1))}" src="{img(m.group(2))}">', text)
+    # `text` is already HTML-escaped (quote=False): attribute values get quotes escaped too.
+    text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^)]*\")?\)",
+                  lambda m: f'<img alt="{_attr(m.group(1))}" src="{_attr(img(_unescape(m.group(2))))}">',
+                  text)
     text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)",
-                  lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>', text)
+                  lambda m: f'<a href="{_attr(_safe_href(_unescape(m.group(2))))}">{m.group(1)}</a>',
+                  text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])", r"<em>\1</em>", text)
     text = re.sub(r"(?<!\w)_([^_\n]+)_(?!\w)", r"<em>\1</em>", text)
@@ -210,12 +228,19 @@ def _git(root: Path, *args: str) -> str:
         return ""
 
 
-def _embedder(*bases: Path) -> Callable[[str], str]:
+def _embedder(root: Path, *bases: Path) -> Callable[[str], str]:
+    """Embed local images as data URIs, only from inside the project (the report is shared)."""
+    root = root.resolve()
+
     def img(src: str) -> str:
-        if re.match(r"^(https?:|data:)", src):
+        if re.match(r"^(https?:|data:image/)", src):
             return src
         for base in bases:
             p = (base / src).resolve()
+            try:
+                p.relative_to(root)
+            except ValueError:
+                continue
             if p.is_file():
                 mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
                 return f"data:{mime};base64," + base64.b64encode(p.read_bytes()).decode()
@@ -240,9 +265,9 @@ def _first_paragraph_after(text: str, heading: str) -> str:
 
 def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
                  tests: List[Path], test_names: Callable[[Path], List[str]],
-                 out_path: Path) -> Path:
+                 out_path: Path, check_current: bool = False) -> Path:
     bdir = root / ".bioinfo"
-    img = _embedder(bdir, root)
+    img = _embedder(root, bdir, root)
     toc: List[tuple] = []
     body = markdown_to_html(_drop_h1(_read(bdir / "REPORT.md")), img, toc)
 
@@ -254,7 +279,8 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
     changed = [ln[3:].strip('"') for ln in _git(root, "status", "--porcelain").splitlines()]
     dirty = in_repo and any(not c.startswith(ignored) for c in changed if c)
     last_check = state.get("last_check") or {}
-    check_ok = last_check.get("exit") == 0
+    check_green = last_check.get("exit") == 0
+    check_ok = check_green and check_current
     overrides = state.get("overrides", [])
     n_tests = sum(len(test_names(t)) for t in tests)
     now = _dt.datetime.now().astimezone()
@@ -266,7 +292,11 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
         banners.append(f'<div class="banner warn"><strong>Steps skipped by user override '
                        f'({len(overrides)}).</strong> The usual safeguards were not fully applied '
                        f'here:<ul>{items}</ul></div>')
-    if not check_ok:
+    if check_green and not check_current:
+        banners.append('<div class="banner bad"><strong>The last full verification is out of '
+                       'date:</strong> the code or the tests changed after it. Treat the results '
+                       'below as provisional.</div>')
+    elif not check_ok:
         banners.append('<div class="banner bad"><strong>The last full verification is not '
                        'green.</strong> Treat the results below as provisional.</div>')
     if dirty:
@@ -274,7 +304,9 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
                        'report was generated: the commit below does not fully describe it.</div>')
 
     cards = [
-        ("Status", "Verified" if check_ok else "Not verified", "ok" if check_ok else "bad"),
+        ("Status", "Verified" if check_ok else
+         ("Not verified (out of date)" if check_green else "Not verified"),
+         "ok" if check_ok else "bad"),
         ("Tests", str(n_tests), ""),
         ("Last check", (last_check.get("time") or "never")[:16].replace("T", " "), ""),
         ("Code version", commit + (" (modified)" if dirty else ""), "warn" if dirty else ""),

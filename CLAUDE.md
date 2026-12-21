@@ -98,6 +98,8 @@ the Microsoft Store alias, use `python` to run scripts by hand, and set
   and `.claude-plugin/marketplace.json` (`metadata.version` and the plugin entry) on every
   release, and add an entry to `CHANGELOG.md`.
 - **Line endings:** LF everywhere (enforced by `.gitattributes`).
+- **Commits:** the maintainer is the sole author. No `Co-Authored-By` or other AI attribution
+  trailer in commit messages or PR descriptions.
 - Python style: type hints, `from __future__ import annotations`, 3.8-compatible syntax
   (`typing.List`/`Dict`, no `match`, no `X | Y` at runtime), line length ≈ 100.
 - Hook messages start with `[bioinfo]`; blocking messages say what to do instead.

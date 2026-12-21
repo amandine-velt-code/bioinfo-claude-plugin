@@ -87,7 +87,7 @@ def coverage(root: Path, sources: List[Path], tests: List[Path],
     for t in tests:
         for name in test_names(t):
             n_tests += 1
-            if name not in all_docs:
+            if not re.search(r"(?<![\w])" + re.escape(name) + r"(?![\w])", all_docs):
                 rel_t = t.resolve().relative_to(root.resolve())
                 problems.append(f"test `{name}` ({rel_t}) is not explained in any page of "
                                 f"`{dev_dir}/`")
