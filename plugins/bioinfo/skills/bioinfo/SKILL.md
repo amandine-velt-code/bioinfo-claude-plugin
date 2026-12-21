@@ -80,11 +80,13 @@ If a skill is not available, continue with `bioinfo-pitfalls` and the tool's off
 |---|---|
 | "It's just a small script, no tests needed." | Small scripts produce the tables in papers. A minimal test on 5 rows of data: 5 minutes. |
 | "I'll write the tests afterwards." | A test written afterwards checks what the code does, not what it should do. |
-| "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, spreadsheet headers: check, don't assume. |
+| "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, samples in another order than the sample sheet, spreadsheet headers: check, don't assume, and report every finding. |
 | "The test is too strict, I'll loosen it." | Forbidden without consent. The test encodes the approved specification. |
 | "The convention is obvious." | BED is 0-based, GFF/VCF/SAM are 1-based. Nothing is obvious. Write it down. |
 | "It runs, so it's correct." | Runs ≠ correct. Only tests on reference data and positive controls say so. |
 | "The user is in a hurry, I'll skip the review." | That is the user's call (override), not Claude's. |
+| "The user said no tests, I'll write that in the SPEC." | Writing "no tests" in a document skips a gate by the back door. Explain what the tests protect against, propose the smallest useful set, and leave skipping to the user (`override:`). |
+| "The user said not to run anything, I'll just confirm." | No run, no evidence. Say plainly "not verified" and what you saw; running `STATE test` is always allowed and never harmful. |
 | "I'll re-run until it passes." | A flaky test hides a bug (ordering, seed, rounding). Understand it. |
 | "I'll write the docs at the end." | At the end, the reasons are forgotten. The doc page is part of the step. |
 | "The user approved, they understand." | Approval is not understanding. Say what it means and what they should check. |

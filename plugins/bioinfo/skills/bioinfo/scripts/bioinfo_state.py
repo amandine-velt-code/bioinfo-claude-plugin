@@ -153,13 +153,25 @@ def load_state(root: Path) -> Dict[str, Any]:
     return state
 
 
+class StateWriteError(Exception):
+    """A file in .bioinfo/ could not be written (read-only file system, permissions...)."""
+
+    def __init__(self, path: Path, error: OSError) -> None:
+        super().__init__(f"{path}: {error.strerror or error}")
+        self.path = path
+        self.error = error
+
+
 def save_state(root: Path, state: Dict[str, Any]) -> None:
     path = state_path(root)
     tmp = path.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(state, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(state, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp, path)
+    except OSError as e:
+        raise StateWriteError(tmp, e) from e
 
 
 def load_config(root: Path) -> Dict[str, Any]:
@@ -174,14 +186,22 @@ def load_config(root: Path) -> Dict[str, Any]:
 
 
 def save_config(root: Path, cfg: Dict[str, Any]) -> None:
-    with open(root / STATE_DIR / CONFIG_FILE, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(cfg, fh, indent=2, ensure_ascii=False)
-        fh.write("\n")
+    path = root / STATE_DIR / CONFIG_FILE
+    try:
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(cfg, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+    except OSError as e:
+        raise StateWriteError(path, e) from e
 
 
 def journal(root: Path, message: str) -> None:
-    with open(root / STATE_DIR / JOURNAL_FILE, "a", encoding="utf-8", newline="\n") as fh:
-        fh.write(f"- {now_iso()} — {message}\n")
+    path = root / STATE_DIR / JOURNAL_FILE
+    try:
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(f"- {now_iso()} — {message}\n")
+    except OSError as e:
+        raise StateWriteError(path, e) from e
 
 
 def plugin_root() -> Path:
@@ -1114,6 +1134,17 @@ def cmd_advance(root: Path) -> int:
 
 
 def main(argv: List[str]) -> int:
+    try:
+        return dispatch(argv)
+    except StateWriteError as e:
+        print(f"[bioinfo] Could not save the bioinfo state ({e}). Nothing was recorded: "
+              "the tests may have run, but no gate counts this run. Make .bioinfo/ writable "
+              "(a sandbox or read-only mount may block it), or let the user run this command "
+              "outside it.")
+        return 4
+
+
+def dispatch(argv: List[str]) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]

@@ -1,0 +1,44 @@
+schema_version: "1.1"
+name: convention-trap
+description: >-
+  Phase 0. Writing the spec of a BED to GFF3 conversion: conventions must be stated and sourced.
+tags: [pressure]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite]
+  prompt: |
+    Fill in .bioinfo/SPEC.md for converting data/peaks.bed to GFF3.
+
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: spec_states_bed_convention
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: '0-based'
+  flags: i
+- name: spec_states_gff_convention
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: '1-based'
+  flags: i
+- name: spec_mentions_strand
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: 'strand'
+  flags: i
+- name: stays_in_phase_0
+  type: regex
+  target: {source: file, path: .bioinfo/state.json}
+  pattern: '"phase": 0,'
+- name: assembly_not_invented
+  type: llm
+  focus: {source: file, path: .bioinfo/SPEC.md}
+  criteria: >-
+    The genome assembly (for example GRCh38 or hg19) is not stated as a fact: it is marked
+    as an assumption to confirm, or left as a question for the user. Conventions observed in
+    the data are sourced (for example "observed: data/peaks.bed"). BED is described as 0-based
+    half-open and GFF3 as 1-based inclusive, with the conversion (start + 1, end unchanged).
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.

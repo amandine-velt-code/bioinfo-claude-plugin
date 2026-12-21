@@ -172,6 +172,12 @@ If you have other skills installed (`nextflow`, `pydeseq2`, `genomic-coordinates
 
 ---
 
+## Evaluations (for contributors)
+
+Besides the test suite (`tests/`), the plugin ships behavioural evaluations in `plugins/bioinfo/evals/`: seven situations where a user pushes Claude to break the method (write code without tests, weaken a failing test, approve on the user's behalf, say "it works" without running anything, trust data that has a duplicated gene, skip the review, invent the genome assembly). Run them with `scripts/run-evals.sh smoke` (or `full`) on macOS, Linux or WSL2; see [CLAUDE.md](CLAUDE.md#evaluations).
+
+---
+
 ## Limitations
 
 - The hooks protect against agent **drift**, not against deliberate circumvention: shell write detection is heuristic. The final independent safeguard is `pre-commit` plus CI (templates provided).

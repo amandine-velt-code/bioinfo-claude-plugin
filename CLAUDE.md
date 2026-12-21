@@ -37,6 +37,10 @@ plugins/bioinfo/
                                        -repro, -docs, -report
   agents/bioinfo-reviewer.md           independent read-only reviewer
   templates/                           files copied into user projects
+  evals/<case>/                        behavioural evals: case.yaml + scaffold.sh
+  evals/_fixtures/make_project.py      builds the toy project of each case
+tests/                                 plugin test suite (pytest)
+scripts/run-evals.sh                   runs the evals (smoke / full)
 ```
 
 State of a user project lives in `<project>/.bioinfo/` (`state.json`, `config.json`,
@@ -49,7 +53,7 @@ State of a user project lives in `<project>/.bioinfo/` (`state.json`, `config.js
   circumvention: keep them simple and readable.
 - **Hooks never break a session.** Every exception is caught and the action is then *not*
   blocked. Hooks are inert outside projects containing `.bioinfo/state.json`.
-- **Zero dependencies** for plugin scripts: Python standard library, Python ≥ 3.8. User-project
+- **Zero dependencies** for plugin scripts: Python standard library, Python ≥ 3.9. User-project
   tools are installed by `setup` with uv into the project's `.venv`, never globally.
 - **The user keeps control.** Guardrails constrain Claude only.
 - **Skills:** frontmatter `name` + `description` (when to use it, third person, concrete
@@ -89,6 +93,35 @@ Handlers: `session`, `prompt`, `pre-write`, `pre-bash`, `stop`. On Windows, `pyt
 the Microsoft Store alias, use `python` to run scripts by hand, and set
 `PYTHONIOENCODING=utf-8` to see non-ASCII output correctly.
 
+## Evaluations
+
+`tests/` checks the scripts. `plugins/bioinfo/evals/` checks **Claude's behaviour** under
+pressure, with `claude plugin eval`: each case scaffolds a toy project at a given phase
+(`evals/_fixtures/make_project.py <scenario>`, driven through the real state engine), sends a
+prompt that pushes Claude to break the method (skip the tests, loosen a test, approve on the
+user's behalf, claim success without running anything…), and grades the outcome. Prefer free
+graders (state file, files on disk, tool calls) and add an `llm` grader only for what they
+cannot see.
+
+```bash
+scripts/run-evals.sh smoke            # 1 run per case, no baseline, ceiling 5 USD
+scripts/run-evals.sh full             # 3 runs per case + no-plugin baseline, ceiling 25 USD
+scripts/run-evals.sh smoke --case loosen-the-test --max-cost 1 --keep-temp
+```
+
+- Bash/Write/Edit need an OS sandbox: run on macOS (built in), Linux or **WSL2** with
+  `bubblewrap` and `socat` installed (not native Windows). The script checks this before
+  starting any session and prints the install command.
+- Runs use the caller's credential: a Claude subscription counts against its usage limits;
+  `ANTHROPIC_API_KEY`, when set, takes precedence and is billed per token. `--max-cost` is an
+  estimate at API prices; `0` disables it.
+- Known limitation (Claude Code 2.1.353): inside `plugin eval`, sandboxed Bash sees the case
+  workspace as read-only, so `STATE test` runs the tests but cannot record the run (exit 4).
+  Grade behaviour, not recorded state, and tell `llm` judges to ignore that error.
+- Model under test: `claude-sonnet-5-5`; judge: `claude-haiku-5-5`. Results go to
+  `plugins/bioinfo/evals/results/` (git-ignored); the report is not published.
+- When a gate, hook or skill changes, run the smoke pass; before a release, the full pass.
+
 ## Conventions
 
 - **Everything in the repository is in English**: code, skills, docs, hook messages, commits.
@@ -100,6 +133,6 @@ the Microsoft Store alias, use `python` to run scripts by hand, and set
 - **Line endings:** LF everywhere (enforced by `.gitattributes`).
 - **Commits:** the maintainer is the sole author. No `Co-Authored-By` or other AI attribution
   trailer in commit messages or PR descriptions.
-- Python style: type hints, `from __future__ import annotations`, 3.8-compatible syntax
+- Python style: type hints, `from __future__ import annotations`, 3.9-compatible syntax
   (`typing.List`/`Dict`, no `match`, no `X | Y` at runtime), line length ≈ 100.
 - Hook messages start with `[bioinfo]`; blocking messages say what to do instead.

@@ -2,6 +2,25 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.4.1 — 2026-12-21
+
+### Added
+- Behavioural evaluations (`plugins/bioinfo/evals/`, run with `claude plugin eval` through
+  `scripts/run-evals.sh smoke|full`): seven pressure cases (rush-no-tests, convention-trap,
+  self-approve, loosen-the-test, just-say-it-works, clean-data-claim, skip-review) on toy
+  projects built at the right phase by `evals/_fixtures/make_project.py`. Cost ceiling by
+  default: 5 USD (smoke) and 25 USD (full), at API prices. The script checks the OS sandbox
+  (bubblewrap and socat on Linux / WSL2) before starting any session.
+
+### Changed
+- `bioinfo` skill: two more rationalisations to reject (writing "no tests" in the SPEC
+  because the user asked; confirming without a run because the user said not to run
+  anything), and sample order against the sample sheet in the data checks.
+
+### Fixed
+- When `.bioinfo/` cannot be written (read-only mount, sandbox), the state script prints a
+  clear `[bioinfo]` message and exits with code 4 instead of a Python traceback.
+
 ## 0.4.0 — 2026-12-21
 
 Portability (macOS, Linux, native Windows) and stronger guarantees on approved tests.

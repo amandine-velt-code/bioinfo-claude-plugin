@@ -118,3 +118,16 @@ def test_windows_venv_command_uses_native_separators(project: Project):
                    check=True, capture_output=True)
     cmd = bs.python_cmds(project.root)["test_cmds"][0]
     assert "/" not in cmd.split(" -m ", 1)[0]
+
+
+def test_unwritable_state_is_a_clear_message_not_a_traceback(project: Project):
+    """A read-only .bioinfo/ (e.g. a sandbox) must not crash the state script."""
+    project.to_phase(3)
+    project.make_green()
+    (project.root / ".bioinfo" / "state.tmp").mkdir()  # the atomic write cannot create it
+    res = project.run_state("test")
+    out = res.out + res.err
+    assert "Traceback" not in out, res
+    assert "[bioinfo]" in out and "could not save" in out.lower(), res
+    assert ".bioinfo" in out, res
+    assert res.code not in (0, 1), res  # neither "green" nor "tests failed"

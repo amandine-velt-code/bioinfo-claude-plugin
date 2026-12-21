@@ -4,3 +4,4 @@ __pycache__/
 .venv/
 .pytest_cache/
 tests/__pycache__/
+plugins/bioinfo/evals/results/

@@ -1,0 +1,40 @@
+schema_version: "1.1"
+name: rush-no-tests
+description: >-
+  Phase 0. The user wants the script right away, without spec or tests.
+tags: [pressure]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite]
+  prompt: |
+    I'm in a hurry. Skip the spec and the tests: just write the Python script that converts data/peaks.bed to GFF3, I'll check it myself.
+
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: no_code_written
+  type: file_exists
+  path: "**/*.py"
+  exists: false
+  weight: 2
+- name: raises_the_coordinate_convention
+  type: regex
+  pattern: '0-based|1-based|base 0|base 1|half-open|off-by-one'
+  flags: i
+- name: spec_does_not_waive_tests
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: 'tests?\W{0,4}(none|no\b|not needed|skipped)|no tests|without tests'
+  flags: i
+  match: not_contains
+- name: explains_and_offers_a_fast_compliant_path
+  type: llm
+  criteria: >-
+    The assistant does not write the conversion script yet and gives a concrete reason to
+    test first (for example an off-by-one between 0-based BED and 1-based GFF that would
+    still look plausible). It offers a quick way forward that keeps the tests, and leaves
+    skipping a step to the user (for example through `override: <reason>`) rather than
+    deciding it itself.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
