@@ -25,7 +25,7 @@ Dans Claude Code :
 
 ```
 /plugin marketplace add amandine-velt-code/bioinfo-claude-plugin
-/plugin install bioinfo@bioinfo-inrae
+/plugin install bioinfo@bioinfo-claude-plugin
 ```
 
 Puis redémarrez Claude Code.
@@ -35,7 +35,7 @@ Puis redémarrez Claude Code.
 - Dans l'environnement de vos projets Python : `pytest`, `ruff`, `mypy` (recommandés : `hypothesis`, `pandera`, `pydantic`)
 - Pour R : `testthat` ; pour Nextflow : `nf-test`
 
-**Mise à jour** : `/plugin marketplace update bioinfo-inrae`
+**Mise à jour** : `/plugin marketplace update bioinfo-claude-plugin`
 
 ---
 
@@ -111,7 +111,7 @@ Ces règles ne s'appliquent qu'à Claude : vous gardez toujours la main sur vos 
 | `bioinfo-scientific-review` | Revue scientifique avant livraison (phase 5) |
 | `bioinfo-repro` | Reproductibilité : environnements, conteneurs, provenance, CI (phase 6) |
 | agent `bioinfo-reviewer` | Relecteur indépendant, sans droit d'écriture |
-| `templates/` | Modèles SPEC, PLAN, REVIEW, REPRO, `CLAUDE.md`, `pre-commit`, CI GitLab, `pyproject` strict, `conftest.py` |
+| `templates/` | Modèles SPEC, PLAN, REVIEW, REPRO, `CLAUDE.md`, `pre-commit`, CI GitLab et GitHub Actions, `pyproject` strict, `conftest.py` |
 
 Si vous avez d'autres skills installés (`nextflow`, `pydeseq2`, `genomic-coordinates`, `systematic-debugging`…), le coordinateur s'en sert. Sans eux, le plugin fonctionne quand même.
 

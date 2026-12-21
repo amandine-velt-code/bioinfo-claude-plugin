@@ -1,19 +1,19 @@
 {
-  "name": "bioinfo-inrae",
+  "name": "bioinfo-claude-plugin",
   "owner": {
     "name": "Amandine Velt",
     "url": "https://github.com/amandine-velt-code"
   },
   "metadata": {
     "description": "Plugins Claude Code pour une bioinformatique rigoureuse : spécification, tests d'abord, vérification, revue scientifique, reproductibilité.",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "plugins": [
     {
       "name": "bioinfo",
       "source": "./plugins/bioinfo",
       "description": "Mode /bioinfo : coordinateur en 6 phases à portes bloquantes (spec → plan → tests RED → code GREEN → vérification → revue scientifique → reproductibilité), avec hooks qui empêchent de coder avant les tests validés.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     }
   ]
 }

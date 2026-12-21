@@ -1,6 +1,6 @@
 {
   "name": "bioinfo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mode bioinfo rigoureux pour Claude Code : phases à portes bloquantes, tests d'abord, contrats de données, pièges bioinfo, revue scientifique et reproductibilité.",
   "author": {
     "name": "Amandine Velt",

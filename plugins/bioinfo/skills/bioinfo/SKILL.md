@@ -15,7 +15,7 @@ En bioinformatique, les bugs dangereux ne plantent pas : ils produisent un résu
 
 1. Lancer le script d'état. Son chemin : `scripts/bioinfo_state.py` dans le dossier de ce skill (le chemin absolu est aussi affiché par les hooks à chaque message, ligne « Commande d'état »). Ci-dessous, `ETAT` désigne `python3 "<chemin absolu>/bioinfo_state.py"`.
 2. Si le projet n'a pas de `.bioinfo/` : demander en une phrase la description de la tâche si elle n'est pas claire, puis `ETAT init "<tâche>"` depuis la racine du projet (la racine git). Proposer d'ajouter `.bioinfo/state.json`, `journal.md` et `history/` au suivi git (les SPEC/PLAN/REVIEW/REPRO sont des documents du projet : les committer).
-   Proposer aussi, si absents, les modèles du dossier `templates/` du plugin (`../../templates/` depuis ce skill) : `CLAUDE.md` du projet, extrait `pyproject-extrait.toml` (pytest/mypy/ruff stricts), `pre-commit-config.yaml`, `gitlab-ci.yml` ; `conftest.py` sera copié en phase 2 (c'est un fichier de test).
+   Proposer aussi, si absents, les modèles du dossier `templates/` du plugin (`../../templates/` depuis ce skill) : `CLAUDE.md` du projet, extrait `pyproject-extrait.toml` (pytest/mypy/ruff stricts), `pre-commit-config.yaml`, `gitlab-ci.yml` ou `github-actions.yml` ; `conftest.py` sera copié en phase 2 (c'est un fichier de test).
 3. Si `.bioinfo/` existe : `ETAT status` et reprendre à la phase indiquée. Ne jamais recommencer une phase validée sans raison.
 4. Si la tâche précédente est terminée (phase 7) : `ETAT new "<tâche>"`.
 

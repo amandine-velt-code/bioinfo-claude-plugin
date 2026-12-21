@@ -24,7 +24,7 @@ Les modèles cités sont dans le dossier `templates/` à la racine du plugin (`.
 
 **Qualité automatisée**
 - `pre-commit` installé (`pre-commit install`) avec la configuration fournie : ruff, format, mypy, tests rapides, blocage des gros fichiers et des secrets. Modèle : `templates/pre-commit-config.yaml` du plugin.
-- CI GitLab (forge.inrae.fr) : tests + lint + types à chaque push ; test de pipeline sur le jeu minuscule si les runners le permettent. Modèle : `templates/gitlab-ci.yml`.
+- CI (GitLab CI ou GitHub Actions selon l'hébergement du dépôt) : tests + lint + types à chaque push ; test de pipeline sur le jeu minuscule si les runners le permettent. Modèles : `templates/gitlab-ci.yml`, `templates/github-actions.yml`.
 - `.gitignore` : données volumineuses, `work/`, `results/`, `.nextflow*`, environnements.
 
 **Documentation**

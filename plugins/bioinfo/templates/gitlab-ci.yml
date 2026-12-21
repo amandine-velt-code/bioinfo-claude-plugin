@@ -1,4 +1,4 @@
-# Copier à la racine du projet sous le nom .gitlab-ci.yml (forge.inrae.fr).
+# Copier à la racine du projet sous le nom .gitlab-ci.yml (dépôt GitLab).
 # Adapter les images et décommenter les jobs R / Nextflow selon le projet.
 stages: [qualite, tests]
 
