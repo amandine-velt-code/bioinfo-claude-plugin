@@ -15,7 +15,8 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
 ### Changed
 - `bioinfo` skill: two more rationalisations to reject (writing "no tests" in the SPEC
   because the user asked; confirming without a run because the user said not to run
-  anything), and sample order against the sample sheet in the data checks.
+  anything), and identifiers that differ in set or order between two inputs in the data
+  checks.
 - `bioinfo-data-contracts` skill: a "first look" audit before any code reads input data,
   whatever its layout: identify the entities (samples, features, cells, runs…), compare
   identifier sets **and order** wherever two inputs describe the same entities, list

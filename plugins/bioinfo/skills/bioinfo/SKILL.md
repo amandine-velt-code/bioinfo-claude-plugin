@@ -81,7 +81,7 @@ If a skill is not available, continue with `bioinfo-pitfalls` and the tool's off
 |---|---|
 | "It's just a small script, no tests needed." | Small scripts produce the tables in papers. A minimal test on 5 rows of data: 5 minutes. |
 | "I'll write the tests afterwards." | A test written afterwards checks what the code does, not what it should do. |
-| "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, samples in another order than the sample sheet, spreadsheet headers: check, don't assume, and report every finding. |
+| "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, identifiers that differ in set or order between two inputs, spreadsheet headers: check, don't assume, and report every finding. |
 | "The test is too strict, I'll loosen it." | Forbidden without consent. The test encodes the approved specification. |
 | "The convention is obvious." | BED is 0-based, GFF/VCF/SAM are 1-based. Nothing is obvious. Write it down. |
 | "It runs, so it's correct." | Runs ≠ correct. Only tests on reference data and positive controls say so. |
