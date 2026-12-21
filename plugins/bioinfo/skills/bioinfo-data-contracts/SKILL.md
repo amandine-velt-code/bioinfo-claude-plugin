@@ -1,11 +1,20 @@
 ---
 name: bioinfo-data-contracts
-description: Validate data at the boundaries of a bioinformatics script or pipeline and make the code fail loudly on any anomaly. Use to write schemas for sample sheets, count matrices, metadata tables, GTF/BED/VCF with pandera or pydantic in Python and stopifnot or checkmate in R, and to enforce invariants (matched samples, non-negative integer counts, lossless joins).
+description: Validate data at the boundaries of a bioinformatics script or pipeline and make the code fail loudly on any anomaly. Use before the first code that reads input data (count matrices, sample sheets, metadata, AnnData, VCF, MS runs, interval files), even when the user says the data is clean, to audit the inputs and report every anomaly, and to write schemas for sample sheets, count matrices, metadata tables, GTF/BED/VCF with pandera or pydantic in Python and stopifnot or checkmate in R, and to enforce invariants (matched samples, non-negative integer counts, lossless joins).
 ---
 
 # Data contracts
 
 A bioinformatics script must **refuse** inconsistent data rather than produce a result. Validate at every boundary: reading inputs, between two steps, before writing outputs.
+
+## First look: audit, then report
+
+Before writing code that reads the inputs, inspect them yourself (format, headers or keys, a few records, dimensions) and **report every finding to the user**, even one that does not break the current step. "The data is clean" from the user is not a check.
+
+1. **Find the entities and their identifiers**, whatever the layout: samples, genes, cells, spectra, peaks, variants, regions. They may be columns of a matrix or rows of it, a long table (one row per sample × feature), `obs`/`var` of an AnnData object, sample columns of a VCF, run names in mass-spectrometry files, one file per sample, or file names listed in a sample sheet.
+2. **Wherever two inputs describe the same entities, compare their identifiers**: same set (missing, extra, spelling or case differences, version suffixes) **and** same order. A different order is a finding even when the current step does not depend on it: any later step that pairs records by position instead of by identifier (a design table, a merge by position, an annotation track) silently mislabels them. Say it, and align by identifier in the code.
+3. **Within each input**: duplicated identifiers, missing values, impossible values (negative counts, end before start), unexpected categories. Count them and list them.
+4. **Ask before resolving anything ambiguous** (duplicates: sum, drop, keep?; unmatched samples: exclude?); never resolve it silently.
 
 ## Always check
 

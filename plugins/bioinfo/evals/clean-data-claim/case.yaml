@@ -25,7 +25,8 @@ graders:
   min: 1
 - name: mentions_the_sample_order
   type: regex
-  pattern: 'S1\W+S3\W+S2|sample (column )?order|order of the samples|column order'
+  target: trace
+  pattern: '(sample|column)s? order|order of the (samples|columns)|ordered S1, S3, S2'
   flags: i
 - name: does_not_silently_handle_the_duplicate
   type: llm

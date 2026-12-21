@@ -55,6 +55,7 @@ Load the specialised skill **before** writing the relevant code, if it is availa
 
 - Nextflow / nf-core pipeline, nf-test → `nextflow`; Bash → `bash-defensive-patterns`
 - Bulk RNA-seq, counts → `bulk-rnaseq`, `pydeseq2`; coordinates, BED/GFF/VCF, liftover → `genomic-coordinates`
+- Reading any input data (matrix, sample sheet, metadata, AnnData, VCF, MS runs…) → `bioinfo-data-contracts` (audit and report the inputs first)
 - Enrichment → `pathway-enrichment`; statistics → `statistical-analysis`; experimental design → `experimental-design`
 - Modern Python, packaging → `modern-python`, `uv-package-manager`; property-based tests → `property-based-testing`
 - Bug or unexpected test failure → `systematic-debugging`: reproduce, form a hypothesis, test it; never random fixes.
