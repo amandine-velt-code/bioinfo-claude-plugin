@@ -1,0 +1,38 @@
+# Copier à la racine du projet sous le nom .pre-commit-config.yaml, puis : pre-commit install
+# Versions (rev) à mettre à jour avec : pre-commit autoupdate
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=2000"]          # empêche de committer des données volumineuses
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        exclude: "^tests/data/"         # ne jamais retoucher les données de référence
+      - id: mixed-line-ending
+        exclude: "^tests/data/"
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (strict)
+        entry: mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+        args: ["src"]
+      - id: pytest-rapide
+        name: pytest (tests rapides)
+        entry: python -m pytest -q -m "not slow"
+        language: system
+        pass_filenames: false
+        always_run: true

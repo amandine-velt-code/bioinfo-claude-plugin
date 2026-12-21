@@ -1,0 +1,18 @@
+{
+  "description": "Garde-fous du mode bioinfo. Inactifs hors des projets contenant .bioinfo/state.json.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/bioinfo/scripts/hooks.py\" session", "timeout": 15 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/bioinfo/scripts/hooks.py\" prompt", "timeout": 15 } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/bioinfo/scripts/hooks.py\" pre-write", "timeout": 15 } ] },
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/bioinfo/scripts/hooks.py\" pre-bash", "timeout": 30 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/bioinfo/scripts/hooks.py\" stop", "timeout": 30 } ] }
+    ]
+  }
+}
