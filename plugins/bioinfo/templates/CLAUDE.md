@@ -1,11 +1,12 @@
-# Règles du projet (mode bioinfo)
+# Project rules (bioinfo mode)
 
-Ce projet utilise le mode bioinfo (plugin `bioinfo`). Avant toute action : charger le skill `bioinfo` et respecter la phase indiquée par `.bioinfo/state.json` (affichée à chaque message).
+This project uses bioinfo mode (`bioinfo` plugin). Before any action: load the `bioinfo` skill and respect the phase recorded in `.bioinfo/state.json` (shown on every message).
 
-- Ordre imposé : SPEC → PLAN → tests (RED) → code (GREEN) → vérification → revue scientifique → reproductibilité.
-- Jamais de code avant des tests validés et vus en échec ; jamais de test modifié pour passer.
-- Les données d'entrée sont en lecture seule ; sorties dans `results/`.
-- Conventions du projet : voir `.bioinfo/SPEC.md` (section 5).
-- Commandes : tests `ETAT test`, tout `ETAT check` (ETAT = script d'état du plugin, chemin affiché par les hooks).
+- Enforced order: SPEC → PLAN → tests (RED) → code (GREEN) → verification → scientific review → reproducibility.
+- No code before approved tests seen failing; never modify a test to make it pass.
+- Input data is read-only; outputs go to `results/`.
+- Every script has a page in `docs/dev/` (inputs, outputs, what it does, its tests); every choice is logged in `.bioinfo/DECISIONS.md`; every analysis ends with an HTML report in `reports/`.
+- Project conventions: see `.bioinfo/SPEC.md` (section 5).
+- Environment: managed with uv in `.venv` (`bioinfo setup`); never install into the global or conda base environment.
 
-<!-- Ajouter ici les spécificités du projet : chemins de référence, modules Lmod, partition Slurm, etc. -->
+<!-- Add project specifics here: reference paths, environment modules, Slurm partition, etc. -->

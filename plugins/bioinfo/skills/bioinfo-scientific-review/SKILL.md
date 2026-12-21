@@ -1,28 +1,28 @@
 ---
 name: bioinfo-scientific-review
-description: Phase 5 du mode bioinfo - audit scientifique avant livraison, consigné dans .bioinfo/REVIEW.md. Utiliser pour vérifier que les hypothèses de la spécification sont respectées dans le code, que les résultats sont biologiquement plausibles (contrôles positifs et négatifs, ordres de grandeur), tester la sensibilité aux choix arbitraires et documenter les limites, avec une relecture indépendante par l'agent bioinfo-reviewer.
+description: Phase 5 of bioinfo mode - scientific audit before delivery, recorded in .bioinfo/REVIEW.md. Use to check that the specification's assumptions are applied in the code, that results are biologically plausible (positive and negative controls, orders of magnitude), to test sensitivity to arbitrary choices and document limitations, with an independent review by the bioinfo-reviewer agent.
 ---
 
-# Revue scientifique
+# Scientific review
 
-Les tests prouvent que le code fait ce qui a été spécifié. La revue vérifie que **ce qui a été spécifié et obtenu a un sens biologique**, et que rien n'a dérivé en route.
+Tests prove the code does what was specified. The review checks that **what was specified and obtained makes biological sense**, and that nothing drifted along the way.
 
-## Étapes
+## Steps
 
-1. **Relire SPEC.md ligne à ligne** et, pour chaque convention, hypothèse ou paramètre, pointer l'endroit du code qui l'applique (fichier:ligne) et le test qui la vérifie. Toute hypothèse sans test : le signaler.
-2. **Relire le journal** (`.bioinfo/journal.md`) : dérogations, documents modifiés après validation. Chacun doit apparaître dans REVIEW.md avec son impact.
-3. **Plausibilité des résultats sur les données réelles** (en lecture seule) :
-   - Ordres de grandeur : nombre de lectures assignées (%), gènes exprimés, gènes différentiels, variants ; comparer à ce qui est attendu pour ce type d'expérience et le signaler s'il est extrême (0 ou des milliers inattendus).
-   - **Contrôles positifs** : gènes ou métabolites dont la réponse est connue (p. ex. gènes de défense induits par l'infection) — sens et amplitude.
-   - Contrôles négatifs : gènes de ménage stables, permutation des étiquettes (doit faire disparaître le signal).
-   - Diagnostics : ACP/MDS (regroupement par condition vs par batch), distribution des p-valeurs (pic à 0 attendu, pas en U), dispersion, MA-plot.
-4. **Sensibilité** : refaire tourner avec une variation raisonnable des choix arbitraires (seuil de filtrage, méthode d'imputation, graine) et indiquer si les conclusions principales tiennent.
-5. **Relecture indépendante** : lancer l'agent `bioinfo-reviewer` (sous-agent sans droit d'écriture) avec : le chemin de SPEC.md, la liste des fichiers de code et de test, les sorties principales. Intégrer ses remarques dans REVIEW.md (acceptée/corrigée ou refusée avec raison). Si une correction de code est nécessaire, l'annoncer : revenir à un état de tests verts avant de redemander la validation.
-6. **Limites** : ce que l'analyse ne permet pas de conclure, hypothèses non vérifiables, points à valider expérimentalement.
-7. Rédiger REVIEW.md (modèle créé par `init`), présenter les points critiques en premier, demander « validé ».
+1. **Read SPEC.md line by line** and, for each convention, assumption or parameter, point to the code that applies it (file:line) and the test that checks it. Report any assumption without a test.
+2. **Read the journal** (`.bioinfo/journal.md`): overrides, documents modified after approval. Each must appear in REVIEW.md with its impact. Check that `.bioinfo/DECISIONS.md` records every choice that affects the results (add the missing ones, marked as recorded late).
+3. **Plausibility on real data** (read-only):
+   - Orders of magnitude: assigned reads (%), expressed genes, differential genes, variants; compare with what is expected for this kind of experiment and report extreme values (0, or unexpected thousands).
+   - **Positive controls**: genes or metabolites with a known response — direction and magnitude.
+   - Negative controls: stable housekeeping genes, label permutation (the signal should disappear).
+   - Diagnostics: PCA/MDS (grouping by condition vs by batch), p-value distribution (peak at 0 expected, not U-shaped), dispersion, MA plot.
+4. **Sensitivity**: re-run with a reasonable variation of the arbitrary choices (filtering threshold, imputation method, seed) and state whether the main conclusions hold.
+5. **Independent review**: launch the `bioinfo-reviewer` agent (sub-agent without write access) with: the path of SPEC.md, the list of code and test files, the main outputs. Integrate its remarks in REVIEW.md (accepted/fixed, or rejected with a reason). If a code fix is needed, say so: get back to green tests before asking for approval again.
+6. **Limitations**: what the analysis cannot conclude, unverifiable assumptions, points to validate experimentally.
+7. Write REVIEW.md (template created by `init`), present critical points first, ask for "approved".
 
-## Règles
+## Rules
 
-- Rapporter les problèmes trouvés même s'ils remettent en cause le travail fait ; ne jamais minimiser.
-- Distinguer « vérifié (commande + sortie) » de « supposé ».
-- Ne pas modifier un résultat ou un seuil pour obtenir une conclusion plus intéressante.
+- Report problems found even if they call the work into question; never downplay them.
+- Distinguish "verified (command + output)" from "assumed".
+- Never change a result or a threshold to get a more interesting conclusion.

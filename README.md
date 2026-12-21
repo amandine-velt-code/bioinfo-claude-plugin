@@ -1,132 +1,184 @@
-# bioinfo — un mode rigoureux pour coder de la bioinformatique avec Claude Code
+# bioinfo — a rigorous mode for coding bioinformatics with Claude Code
 
-Un plugin [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) qui oblige l'agent à travailler comme un bioinformaticien prudent : **spécifier, tester d'abord, vérifier, faire relire, rendre reproductible**, dans cet ordre, sans sauter d'étape.
+A [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) plugin that makes the agent work like a careful bioinformatician: **specify, test first, verify, get reviewed, make it reproducible** — in that order, without skipping steps.
 
-> En bioinformatique, les bugs graves ne plantent pas : ils donnent un résultat faux mais plausible (coordonnées décalées d'une base, mauvais brin, échantillons inversés, mauvais contraste…). Ce plugin est conçu pour les attraper.
+> In bioinformatics, the worst bugs don't crash: they return a wrong but plausible result (coordinates off by one base, wrong strand, swapped samples, wrong contrast…). This plugin is built to catch them — and to make sure **you understand what the agent did**, even if you did not watch every step.
+
+**What you get for every task**
+- Code written test-first, on tiny datasets whose correct answer is known.
+- A **developer documentation page for every script**: inputs, outputs, what it does, and every test with what it checks.
+- A **decision log**: each choice, the alternatives, and why.
+- A **self-contained HTML report** you can send to a colleague: what was done, why, the choices, the results, the conclusions, the limitations, and what you should check yourself.
 
 ---
 
-## Sommaire
+## Contents
 
 - [Installation](#installation)
-- [Démarrage rapide](#démarrage-rapide)
-- [Les 7 phases](#les-7-phases)
-- [Ce que vous tapez, ce que Claude ne peut pas faire](#ce-que-vous-tapez-ce-que-claude-ne-peut-pas-faire)
-- [Garde-fous automatiques](#garde-fous-automatiques)
-- [Contenu du plugin](#contenu-du-plugin)
-- [Limites](#limites)
-- [Crédits et licence](#crédits-et-licence)
+- [Quick start](#quick-start)
+- [The 7 phases](#the-7-phases)
+- [Documentation, decisions and the HTML report](#documentation-decisions-and-the-html-report)
+- [What you type — and what Claude can't do](#what-you-type--and-what-claude-cant-do)
+- [Automatic guardrails](#automatic-guardrails)
+- [What's in the plugin](#whats-in-the-plugin)
+- [Limitations](#limitations)
+- [Credits and licence](#credits-and-licence)
 
 ---
 
 ## Installation
 
-Dans Claude Code :
+### Option 1 — one-line installer (recommended)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash
+```
+
+It checks that Claude Code, `python3` and `uv` are available, then installs the plugin. Add `-s -- --with-uv` at the end to also install [uv](https://docs.astral.sh/uv/) if it is missing:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash -s -- --with-uv
+```
+
+### Option 2 — from inside Claude Code
 
 ```
 /plugin marketplace add amandine-velt-code/bioinfo-claude-plugin
 /plugin install bioinfo@bioinfo-claude-plugin
 ```
 
-Puis redémarrez Claude Code.
+### Option 3 — from a terminal, without the script
 
-**Prérequis**
-- `python3` (les hooks n'utilisent que la bibliothèque standard)
-- Dans l'environnement de vos projets Python : `pytest`, `ruff`, `mypy` (recommandés : `hypothesis`, `pandera`, `pydantic`)
-- Pour R : `testthat` ; pour Nextflow : `nf-test`
+```bash
+claude plugin install bioinfo --marketplace amandine-velt-code/bioinfo-claude-plugin
+```
 
-**Mise à jour** : `/plugin marketplace update bioinfo-claude-plugin`
+Restart Claude Code after installing.
 
----
+**Requirements:** [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), `python3` (the hooks use the standard library only), and [uv](https://docs.astral.sh/uv/) (recommended). Everything else is installed per project by `/bioinfo:setup`.
 
-## Démarrage rapide
-
-1. Ouvrez Claude Code à la racine de votre projet (idéalement un dépôt git).
-2. Tapez `/bioinfo` (ou `/bioinfo:bioinfo`) puis décrivez la tâche, par exemple :
-   *« script qui convertit mes pics BED en GFF pour l'annotation PN40024 »*.
-3. Claude crée un dossier `.bioinfo/` dans le projet et commence par la spécification. À chaque étape clé, il vous présente ce qu'il faut valider : répondez en commençant par **validé**.
-
-Les garde-fous ne s'activent **que** dans les projets qui contiennent `.bioinfo/`. Ailleurs, Claude Code fonctionne normalement.
+**Update:** `/plugin marketplace update bioinfo-claude-plugin`
 
 ---
 
-## Les 7 phases
+## Quick start
 
-| # | Phase | Ce que Claude produit | Condition pour passer à la suite |
+1. Open Claude Code at the root of your project (ideally a git repository).
+2. Run **`/bioinfo:setup`**. It creates a fast, isolated project environment with **uv** in `.venv`, with the test toolchain: `pytest`, `hypothesis`, `ruff`, `mypy`, `pandera`, `pydantic`.
+   - If your project has a `pyproject.toml`, the tools are added with `uv add --dev` and locked in `uv.lock`, so the environment is reproducible.
+   - Otherwise they are installed with `uv venv` + `uv pip install`.
+   - For R and Nextflow projects, it checks `testthat`, `lintr`, `nextflow` and `nf-test` and tells you what is missing.
+   - It never touches your global Python or conda base environment.
+3. Run **`/bioinfo`** and describe the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
+4. Claude creates a `.bioinfo/` folder and starts with the specification. At each key step it shows you what to approve: reply starting with **approved**.
+
+The guardrails are active **only** in projects that contain `.bioinfo/`. Everywhere else, Claude Code behaves normally.
+
+> Depending on your Claude Code version, plugin commands may appear as `/bioinfo:bioinfo` and `/bioinfo:setup`.
+
+---
+
+## The 7 phases
+
+| # | Phase | What Claude produces | To move on |
 |:-:|---|---|---|
-| 0 | **Cadrage** | `.bioinfo/SPEC.md` : question, références (assemblage, annotation), conventions (base 0/1, brin), design, critères de succès | Spécification complète **+ votre « validé »** |
-| 1 | **Plan** | `.bioinfo/PLAN.md` : petites étapes, chacune avec son test | **Votre « validé »** |
-| 2 | **Tests d'abord** | Tests + données de référence minuscules ; les tests doivent échouer | Échec constaté (RED) **+ votre « validé »** |
-| 3 | **Code** | Code minimal pour faire passer les tests | Tests verts et à jour |
-| 4 | **Vérification** | Tests + lint + typage | Tout est vert |
-| 5 | **Revue scientifique** | `.bioinfo/REVIEW.md` : traçabilité, contrôles positifs, sensibilité, relecture indépendante | **Votre « validé »** |
-| 6 | **Reproductibilité** | Environnement figé, provenance, README, `.bioinfo/REPRO.md` | Tout est vert |
+| 0 | **Scoping** | `.bioinfo/SPEC.md`: question, references (assembly, annotation), conventions (0/1-based, strand), design, success criteria | Complete spec **+ your "approved"** |
+| 1 | **Plan** | `.bioinfo/PLAN.md`: small steps, each with its test | **Your "approved"** |
+| 2 | **Tests first** | Tests + tiny reference datasets; the tests must fail | Failure observed (RED) **+ your "approved"** |
+| 3 | **Code** | Minimal code that makes the tests pass + a doc page per script in `docs/dev/` | Tests green and up to date |
+| 4 | **Verification** | Tests + lint + type checks + documentation coverage | Everything green |
+| 5 | **Scientific review** | `.bioinfo/REVIEW.md`: traceability, positive controls, sensitivity, independent review | **Your "approved"** + decisions logged |
+| 6 | **Reproducibility and report** | Pinned environment, provenance, `.bioinfo/REPRO.md`, HTML report in `reports/` | Everything green, report up to date |
 
-Une fois la tâche terminée, Claude archive le dossier dans `.bioinfo/history/` et peut en démarrer une nouvelle.
+At every phase, Claude explains in plain words what it is about to do and why, and each approval request tells you what it means for the results and what you should check yourself.
+
+When the task is done, Claude archives it in `.bioinfo/history/` and can start a new one.
 
 ---
 
-## Ce que vous tapez, ce que Claude ne peut pas faire
+## Documentation, decisions and the HTML report
 
-Ces commandes ne fonctionnent que tapées **par vous**. Claude ne peut ni les écrire à votre place, ni modifier le fichier d'état qui les enregistre.
+These are **enforced**, not just requested:
 
-| Vous écrivez… | Effet |
+| Deliverable | Where | Enforced by |
+|---|---|---|
+| Developer doc page for every script (Purpose, Inputs, Outputs, Usage, Tests) | `docs/dev/<path of the script>.md` | `check` fails if a page is missing, older than its script, lacks a section, or if any test is not explained |
+| Decision log (context, options, choice, why, who decided, impact) | `.bioinfo/DECISIONS.md` | the scientific review gate requires recorded decisions |
+| Analysis report written for a reader who did not follow the work | `.bioinfo/REPORT.md` → `reports/<date>-<task>.html` | the final gate requires a complete report, rendered after the last change |
+
+The HTML report is a **single file** (figures embedded) with a navigation sidebar and:
+- automatic status cards: verification status, number of tests, code version (git commit), overrides;
+- warning banners when steps were skipped by override, checks are failing, or code was uncommitted;
+- the narrative: in short, question, data, step-by-step methods and why, results with figures, choices that matter, how results were checked, conclusions, limitations, **what you should check yourself**, how to reproduce, glossary;
+- appendices: decision log, specification, scientific review, reproducibility, developer docs index, test inventory, full journal.
+
+---
+
+## What you type — and what Claude can't do
+
+These keywords only work when **you** type them. Claude can neither type them for you nor edit the state file that records them.
+
+| You write… | Effect |
 |---|---|
-| `validé …` (en début de message) | Valide la phase en cours (spec, plan, tests, revue) |
-| `dérogation : <motif>` | Autorise à franchir **une** étape non satisfaite ; c'est inscrit au journal |
-| `bioinfo pause` | Suspend les garde-fous (pour une tâche sans rapport dans le même dépôt) |
-| `bioinfo reprise` | Les réactive |
+| `approved …` (at the start of a message) | Approves the current phase (spec, plan, tests, review) |
+| `override: <reason>` | Lets **one** unmet gate be passed; logged in the journal |
+| `bioinfo pause` | Suspends the guardrails (e.g. for an unrelated task in the same repo) |
+| `bioinfo resume` | Re-enables them |
 
-Tout est tracé dans `.bioinfo/journal.md` : validations, dérogations, résultats des tests, documents modifiés après validation.
-
----
-
-## Garde-fous automatiques
-
-Des hooks Claude Code **bloquent** ces actions (et expliquent à Claude quoi faire à la place) :
-
-- écrire du code avant que les tests aient été vus en échec et validés, y compris via le shell (`cat >`, `tee`, `cp`, `mv`, `sed -i`) ;
-- écrire des tests avant que la spécification et le plan soient validés ;
-- modifier le fichier d'état ou forger une validation ;
-- changer les commandes de test, lint ou typage après la phase de cadrage ;
-- supprimer un test validé ;
-- `git commit --no-verify`, ou committer alors que les tests ne sont pas verts et à jour ;
-- rendre la main après avoir modifié du code sans relancer les tests.
-
-Si Claude modifie un test déjà validé, il ne peut pas avancer sans votre nouvelle validation.
-
-Ces règles ne s'appliquent qu'à Claude : vous gardez toujours la main sur vos fichiers.
+Everything is logged in `.bioinfo/journal.md`: approvals, overrides, test results, documents edited after approval.
 
 ---
 
-## Contenu du plugin
+## Automatic guardrails
 
-| Élément | Rôle |
+Claude Code hooks **block** the following actions (and tell Claude what to do instead):
+
+- writing code before the tests have been seen failing and approved — including through the shell (`cat >`, `tee`, `cp`, `mv`, `sed -i`);
+- writing tests before the specification and the plan are approved;
+- editing the state file or forging an approval;
+- changing the test, lint or type-check commands after scoping (`/bioinfo:setup` may only point them at the project environment);
+- deleting an approved test;
+- `git commit --no-verify`, or committing while tests are not green and up to date;
+- handing back to you after editing code without re-running the tests;
+- finishing a task without up-to-date developer docs, decision log and HTML report.
+
+If Claude modifies a test that was already approved, it cannot move on without your new approval.
+
+These rules only apply to Claude: you always stay in control of your files.
+
+---
+
+## What's in the plugin
+
+| Component | Role |
 |---|---|
-| `bioinfo` | Coordinateur : gère les phases et appelle les autres skills au bon moment |
-| `bioinfo-spec` | Rédaction de la spécification (phase 0) |
-| `bioinfo-tests-first` | Tests d'abord adaptés à la bioinfo : données de référence pièges, pytest, testthat, hypothesis, nf-test |
-| `bioinfo-data-contracts` | Validation des données aux frontières (pandera, pydantic, `stopifnot`, nf-schema) |
-| `bioinfo-pitfalls` | Catalogue des erreurs silencieuses : coordonnées, brin, versions de référence, DESeq2, enrichissement, métabolomique, mixOmics, cluster |
-| `bioinfo-scientific-review` | Revue scientifique avant livraison (phase 5) |
-| `bioinfo-repro` | Reproductibilité : environnements, conteneurs, provenance, CI (phase 6) |
-| agent `bioinfo-reviewer` | Relecteur indépendant, sans droit d'écriture |
-| `templates/` | Modèles SPEC, PLAN, REVIEW, REPRO, `CLAUDE.md`, `pre-commit`, CI GitLab et GitHub Actions, `pyproject` strict, `conftest.py` |
+| `bioinfo` | Coordinator: runs the phases and calls the other skills at the right time |
+| `setup` | Creates the project environment with uv and checks R / Nextflow tooling |
+| `bioinfo-spec` | Writing the specification (phase 0) |
+| `bioinfo-tests-first` | Test-first development for bioinformatics: trap-laden reference data, pytest, testthat, hypothesis, nf-test |
+| `bioinfo-data-contracts` | Data validation at boundaries (pandera, pydantic, `stopifnot`, nf-schema) |
+| `bioinfo-pitfalls` | Catalogue of silent errors: coordinates, strand, reference versions, DESeq2, enrichment, metabolomics, multi-omics integration, HPC |
+| `bioinfo-scientific-review` | Scientific review before delivery (phase 5) |
+| `bioinfo-repro` | Reproducibility: environments, containers, provenance, CI (phase 6) |
+| `bioinfo-docs` | Developer doc page per script, test explanations, decision log |
+| `bioinfo-report` | Analysis report rendered as a self-contained HTML file |
+| `bioinfo-reviewer` agent | Independent reviewer with no write access |
+| `templates/` | SPEC, PLAN, DECISIONS, REVIEW, REPRO, REPORT, developer doc page, `CLAUDE.md`, `pre-commit`, GitHub Actions and GitLab CI, strict `pyproject` settings, `conftest.py` |
 
-Si vous avez d'autres skills installés (`nextflow`, `pydeseq2`, `genomic-coordinates`, `systematic-debugging`…), le coordinateur s'en sert. Sans eux, le plugin fonctionne quand même.
-
----
-
-## Limites
-
-- Les hooks protègent contre la **dérive** de l'agent, pas contre un contournement délibéré : la détection des écritures par le shell est heuristique. Le contrôle final indépendant reste `pre-commit` et la CI (modèles fournis).
-- La qualité scientifique dépend de la spécification et des tests que vous validez : relisez-les vraiment.
-- Testé avec Claude Code ; les hooks ne s'appliquent pas dans l'application web Claude.
+If you have other skills installed (`nextflow`, `pydeseq2`, `genomic-coordinates`, `systematic-debugging`…), the coordinator uses them. Without them, the plugin still works.
 
 ---
 
-## Crédits et licence
+## Limitations
 
-Inspiré du skill `test-driven-development` d'[obra/superpowers](https://github.com/obra/superpowers) (discipline RED/GREEN, tableaux de rationalisations), et des approches par domaine de [GPTomics/bioSkills](https://github.com/GPTomics/bioSkills) et des [skills scientifiques K-Dense](https://github.com/K-Dense-AI/claude-scientific-skills).
+- The hooks protect against agent **drift**, not against deliberate circumvention: shell write detection is heuristic. The final independent safeguard is `pre-commit` plus CI (templates provided).
+- Scientific quality depends on the specification and tests you approve: actually read them.
+- Built for Claude Code; the hooks do not apply in the Claude web app.
 
-Distribué sous licence [MIT](LICENSE). Contributions et retours bienvenus via les issues.
+---
+
+## Credits and licence
+
+Inspired by the `test-driven-development` skill from [obra/superpowers](https://github.com/obra/superpowers) (RED/GREEN discipline, rationalisation tables), and by the domain-oriented approaches of [GPTomics/bioSkills](https://github.com/GPTomics/bioSkills) and the [K-Dense scientific skills](https://github.com/K-Dense-AI/claude-scientific-skills).
+
+Released under the [MIT licence](LICENSE). Issues and contributions are welcome.

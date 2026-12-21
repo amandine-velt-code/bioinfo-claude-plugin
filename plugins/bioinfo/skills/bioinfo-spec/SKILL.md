@@ -1,31 +1,31 @@
 ---
 name: bioinfo-spec
-description: Phase 0 du mode bioinfo - rédiger .bioinfo/SPEC.md avant tout code. Utiliser pour cadrer une analyse ou un outil bioinformatique - question scientifique, données d'entrée et leurs formats, versions de référence (assemblage, annotation), conventions de coordonnées et de brin, design expérimental, sorties attendues et critères de succès mesurables.
+description: Phase 0 of bioinfo mode - write .bioinfo/SPEC.md before any code. Use to scope a bioinformatics analysis or tool - scientific question, input data and formats, reference versions (assembly, annotation), coordinate and strand conventions, experimental design, expected outputs and measurable success criteria.
 ---
 
-# Cadrage : SPEC.md
+# Scoping: SPEC.md
 
-Objectif : qu'aucune décision scientifique ou technique implicite ne reste dans la tête de Claude. Tout ce qui peut faire varier le résultat est écrit, sourcé, et validé par l'utilisatrice.
+Goal: no implicit scientific or technical decision stays in Claude's head. Everything that can change the result is written down, sourced, and approved by the user.
 
-## Méthode
+## Method
 
-1. **Inspecter avant d'écrire.** Regarder réellement les données (sans les modifier) : `head`, `zcat | head`, nombre de lignes, en-têtes, `samtools view -H`, `bcftools view -h`, premières lignes d'un GTF, noms de chromosomes, colonnes d'une samplesheet, `md5sum`. Pour un tableau : dimensions, types, NA, doublons d'identifiants. Noter ce qui a été observé et comment.
-2. **Remplir `.bioinfo/SPEC.md`** (modèle créé par `init`), section par section. Chaque « À COMPLÉTER » doit disparaître : remplacer par une valeur, ou par « Sans objet — raison ».
-3. **Séparer le vérifié de l'hypothétique.** Chaque convention a une source : « observé dans le fichier X », « indiqué par l'utilisatrice », ou « HYPOTHÈSE À CONFIRMER ». Les hypothèses sont listées en tête du résumé de validation.
-4. **Vérifier `.bioinfo/config.json`** : commandes de tests, lint et types adaptées au projet (Python/pytest, R/testthat, Nextflow/nf-test). Ce fichier n'est modifiable qu'en phase 0 ; le mentionner dans le résumé.
-5. **Critères de succès mesurables.** Pas « l'analyse fonctionne » mais « sur le jeu de test, les 3 gènes contrôles X, Y, Z ont log2FC > 1 », « la sortie a exactement N échantillons », « le pipeline reproduit les comptages de la version précédente à l'identique ».
-6. Demander la validation (voir le coordinateur) en présentant d'abord les hypothèses à confirmer.
+1. **Inspect before writing.** Actually look at the data (without modifying it): `head`, `zcat | head`, line counts, headers, `samtools view -H`, `bcftools view -h`, first lines of a GTF, chromosome names, sample sheet columns, `md5sum`. For a table: dimensions, types, NAs, duplicate IDs. Record what was observed and how.
+2. **Fill in `.bioinfo/SPEC.md`** (template created by `init`), section by section. Every "TO FILL IN" must go: replace it with a value, or with "Not applicable — reason".
+3. **Separate verified from assumed.** Every convention has a source: "observed in file X", "stated by the user", or "ASSUMPTION TO CONFIRM". Assumptions are listed first in the approval summary.
+4. **Check `.bioinfo/config.json`**: test, lint and type commands suited to the project (Python/pytest, R/testthat, Nextflow/nf-test). If tools are missing, run the `setup` skill. Claude can edit this file only in phase 0; mention it in the summary.
+5. **Measurable success criteria.** Not "the analysis works" but "on the test set, control genes X, Y, Z have log2FC > 1", "the output has exactly N samples", "the pipeline reproduces the counts of the previous version exactly".
+6. Ask for approval (see the coordinator), presenting the assumptions to confirm first.
 
-## Points à couvrir obligatoirement (selon pertinence)
+## Points to cover (when relevant)
 
-- **Question** : biologique et technique, en une ou deux phrases. Ce qui est hors périmètre.
-- **Organisme et références** : espèce/cultivar, assemblage exact (pour la vigne : PN40024 12X.v2, T2T, ou autre — préciser la version et la source), annotation exacte (version, source, date), nommage des chromosomes (`chr1` vs `1` vs `chr01`), chromosomes non placés/organellaires inclus ou non.
-- **Données** : chemins, formats, compression, checksums, nombre d'échantillons, appariement R1/R2, encodage qualité, librairie (strandedness, single/paired, longueur des lectures), qui les a produites.
-- **Design expérimental** : facteurs, niveaux, niveau de référence, réplicats biologiques vs techniques, lots/batch et leur confusion éventuelle avec la condition, appariements.
-- **Conventions** : système de coordonnées (base 0 demi-ouvert / base 1 inclusif) à chaque frontière de format, brin, identifiants (avec ou sans version, transcrits vs gènes), unités (comptages bruts, TPM, CPM), sens des log2FC (condition / référence).
-- **Méthodes** : outils et versions visées, paramètres non par défaut et pourquoi, seuils (padj, |log2FC|, filtres d'expression) et leur justification.
-- **Sorties** : fichiers, formats, colonnes, où ils sont écrits ; ce que les entrées ne doivent jamais subir (lecture seule).
-- **Contraintes** : cluster (Slurm, mémoire, temps), conteneurs, accès réseau, données sensibles.
-- **Critères de succès et contrôles** : contrôles positifs et négatifs connus (gènes marqueurs attendus, échantillon témoin), résultats de référence à reproduire.
+- **Question**: biological and technical, in one or two sentences. What is out of scope.
+- **Organism and references**: species/strain/cultivar, exact assembly (e.g. GRCh38 vs GRCh37/hg19, T2T-CHM13, GRCm39, a plant reference such as PN40024 12X.v2 or T2T — give version and source), exact annotation (version, source, date), chromosome naming (`chr1` vs `1` vs `chr01`), unplaced/organellar sequences included or not.
+- **Data**: paths, formats, compression, checksums, number of samples, R1/R2 pairing, quality encoding, library (strandedness, single/paired-end, read length), who produced it.
+- **Experimental design**: factors, levels, reference level, biological vs technical replicates, batches and whether they are confounded with the condition, pairing.
+- **Conventions**: coordinate system (0-based half-open / 1-based inclusive) at every format boundary, strand, identifiers (with or without version suffix, transcripts vs genes), units (raw counts, TPM, CPM), direction of log2FC (condition / reference).
+- **Methods**: tools and target versions, non-default parameters and why, thresholds (padj, |log2FC|, expression filters) and their justification.
+- **Outputs**: files, formats, columns, where they are written; inputs must never be modified (read-only).
+- **Constraints**: HPC (Slurm, memory, time), containers, network access, sensitive data.
+- **Success criteria and controls**: known positive and negative controls (expected marker genes, control sample), reference results to reproduce.
 
-Charger aussi `bioinfo-pitfalls` pour passer la checklist des pièges du domaine et reporter dans SPEC.md ceux qui concernent la tâche.
+Also load `bioinfo-pitfalls` to go through the domain pitfall checklist and copy into SPEC.md those relevant to the task.

@@ -1,41 +1,41 @@
 ---
 name: bioinfo-pitfalls
-description: Catalogue des erreurs silencieuses propres à la bioinformatique (coordonnées base 0/1, brin, versions d'assemblage et d'annotation, noms de chromosomes, identifiants, appariement des échantillons, comptages vs TPM, contrastes et sens des log2FC, tests multiples, effets batch, univers d'enrichissement, valeurs manquantes en métabolomique, intégration multi-omique, fuites en validation croisée, cluster Slurm). Utiliser au cadrage, pendant l'écriture de code d'analyse génomique ou transcriptomique, et lors de la revue scientifique.
+description: Catalogue of silent bioinformatics errors (0- vs 1-based coordinates, strand, assembly and annotation versions, chromosome naming, identifiers, sample matching, counts vs TPM, contrasts and log2FC direction, multiple testing, batch effects, enrichment universe, missing values in metabolomics, multi-omics integration, cross-validation leakage, HPC/Slurm). Use when scoping, while writing genomics or transcriptomics analysis code, and during scientific review.
 ---
 
-# Pièges bioinformatiques
+# Bioinformatics pitfalls
 
-Ces erreurs ne font pas planter le code : elles changent le résultat. Pour chaque tâche, passer la liste, retenir les points pertinents dans SPEC.md (phase 0), en faire des tests (phase 2), et confirmer qu'ils sont traités dans REVIEW.md (phase 5). Le détail et les remèdes sont dans `references/catalogue.md` : le lire en entier lors du cadrage et de la revue.
+These errors do not crash the code: they change the result. For each task, go through the list, keep the relevant items in SPEC.md (phase 0), turn them into tests (phase 2), and confirm they are handled in REVIEW.md (phase 5). Details and remedies are in `references/catalogue.md`: read it in full when scoping and when reviewing.
 
-## Liste de contrôle rapide
+## Quick checklist
 
-**Coordonnées et références**
-- [ ] Base 0 demi-ouvert (BED, BAM interne, pysam, UCSC) vs base 1 inclusif (GFF/GTF, VCF, SAM texte, IGV, Ensembl) : conversion explicite à chaque frontière.
-- [ ] Brin : coordonnées et séquences du brin − (reverse complement, ordre des exons, « start » = extrémité 3′ génomique).
-- [ ] Même assemblage et même annotation partout (version exacte) ; nommage des chromosomes identique entre FASTA, GTF, BAM, VCF.
-- [ ] Tri des chromosomes (`chr10` avant `chr2` en tri lexicographique) ; index et fichiers triés de façon cohérente.
+**Coordinates and references**
+- [ ] 0-based half-open (BED, BAM internals, pysam, UCSC) vs 1-based inclusive (GFF/GTF, VCF, SAM text, IGV, Ensembl): explicit conversion at every boundary.
+- [ ] Strand: minus-strand coordinates and sequences (reverse complement, exon order, "start" = genomic 3′ end).
+- [ ] Same assembly and same annotation everywhere (exact version); identical chromosome naming across FASTA, GTF, BAM, VCF.
+- [ ] Chromosome sorting (`chr10` before `chr2` in lexicographic order); indexes and files sorted consistently.
 
-**Échantillons et identifiants**
-- [ ] Échantillons appariés et dans le même ordre entre samplesheet, matrice, métadonnées et blocs omiques.
-- [ ] Identifiants uniques, versions de gènes cohérentes, gènes vs transcrits.
-- [ ] Pas de passage par Excel (conversion de noms en dates, pertes de zéros, séparateurs décimaux).
-- [ ] Appariement R1/R2, encodage qualité, librairie stranded ou non (vérifier, p. ex. type de librairie inféré par Salmon).
+**Samples and identifiers**
+- [ ] Samples matched and in the same order across sample sheet, matrix, metadata and omics blocks.
+- [ ] Unique identifiers, consistent gene versions, genes vs transcripts.
+- [ ] No round trip through spreadsheets (gene names turned into dates, lost leading zeros, decimal separators).
+- [ ] R1/R2 pairing, quality encoding, stranded or unstranded library (check it, e.g. library type inferred by Salmon).
 
-**Statistiques**
-- [ ] Comptages bruts pour DESeq2/edgeR (pas TPM/FPKM/normalisés) ; pas de log avant un modèle de comptage.
-- [ ] Formule de design et niveau de référence explicites ; sens du log2FC vérifié sur un gène connu.
-- [ ] Réplicats biologiques réels (pas de pseudo-réplication) ; batch non confondu avec la condition.
-- [ ] Correction pour tests multiples (padj, FDR) ; seuils fixés avant de regarder les résultats.
-- [ ] Enrichissement : bon univers (gènes testés, pas le génome entier), biais de longueur, ontologie adaptée à la vigne.
-- [ ] Graines aléatoires fixées et consignées.
+**Statistics**
+- [ ] Raw counts for DESeq2/edgeR (not TPM/FPKM/normalised); no log before a count model.
+- [ ] Explicit design formula and reference level; log2FC direction checked on a known gene.
+- [ ] Real biological replicates (no pseudo-replication); batch not confounded with condition.
+- [ ] Multiple testing correction (padj, FDR); thresholds fixed before looking at results.
+- [ ] Enrichment: correct universe (tested genes, not the whole genome), length bias, ontology suited to the organism.
+- [ ] Random seeds fixed and recorded.
 
-**Métabolomique et intégration**
-- [ ] Valeurs manquantes : MNAR (sous le seuil de détection) ≠ MCAR ; imputation justifiée.
-- [ ] Transformation (log), centrage-réduction, normalisation par échantillon : ordre et justification.
-- [ ] Intégration (mixOmics, DIABLO…) : mêmes échantillons dans le même ordre dans chaque bloc ; nombre de composantes et sélection de variables choisis par validation croisée sans fuite (prétraitement appris sur le pli d'entraînement uniquement).
+**Metabolomics and integration**
+- [ ] Missing values: MNAR (below detection limit) ≠ MCAR; justified imputation.
+- [ ] Transformation (log), scaling, per-sample normalisation: order and justification.
+- [ ] Integration (mixOmics, DIABLO, MOFA…): same samples in the same order in each block; number of components and variable selection chosen by cross-validation without leakage (preprocessing learned on the training fold only).
 
-**Calcul**
-- [ ] Données d'entrée en lecture seule ; sorties dans un dossier dédié.
-- [ ] Chemins absolus ou relatifs à la racine du projet ; `$TMPDIR` / scratch du cluster pour les fichiers temporaires.
-- [ ] Ressources Slurm explicites ; un job tué par manque de mémoire peut laisser des fichiers partiels : écriture atomique (fichier temporaire puis renommage).
-- [ ] Fichiers compressés lus comme tels ; fins de ligne Windows ; encodage.
+**Computing**
+- [ ] Input data read-only; outputs in a dedicated folder.
+- [ ] Absolute paths or paths relative to the project root; `$TMPDIR` / cluster scratch for temporary files.
+- [ ] Explicit Slurm resources; a job killed for lack of memory can leave partial files: atomic writes (temporary file then rename).
+- [ ] Compressed files read as such; Windows line endings; encoding.

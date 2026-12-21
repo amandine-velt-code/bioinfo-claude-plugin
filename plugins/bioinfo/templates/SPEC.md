@@ -1,56 +1,58 @@
-# SPEC — spécification de la tâche
+# SPEC — task specification
 
-> Chaque « À COMPLÉTER » doit être remplacé par une valeur, ou par « Sans objet — raison ».
-> Indiquer la source de chaque convention : (observé : fichier/commande), (utilisatrice), ou HYPOTHÈSE À CONFIRMER.
+<!--
+Replace every "TO FILL IN" with a value, or with "Not applicable — reason".
+Give the source of each convention: (observed: file/command), (user), or ASSUMPTION TO CONFIRM.
+-->
 
-## 1. Question et périmètre
-- Question biologique / technique : À COMPLÉTER
-- Livrable attendu : À COMPLÉTER
-- Hors périmètre : À COMPLÉTER
+## 1. Question and scope
+- Biological / technical question: TO FILL IN
+- Expected deliverable: TO FILL IN
+- Out of scope: TO FILL IN
 
-## 2. Organisme et références
-- Espèce / cultivar : À COMPLÉTER
-- Assemblage (version exacte, source, checksum) : À COMPLÉTER
-- Annotation (version exacte, source, date) : À COMPLÉTER
-- Nommage des chromosomes ; séquences non placées / organellaires incluses ? : À COMPLÉTER
+## 2. Organism and references
+- Species / strain / cultivar: TO FILL IN
+- Assembly (exact version, source, checksum): TO FILL IN
+- Annotation (exact version, source, date): TO FILL IN
+- Chromosome naming; unplaced / organellar sequences included?: TO FILL IN
 
-## 3. Données d'entrée (lecture seule)
-| Fichier / dossier | Format | Observations (en-têtes, nb lignes, échantillons) | Checksum |
+## 3. Input data (read-only)
+| File / folder | Format | Observations (headers, line count, samples) | Checksum |
 |---|---|---|---|
-| À COMPLÉTER | | | |
+| TO FILL IN | | | |
 
-- Librairie (single/paired, stranded et type, longueur des lectures, encodage qualité) : À COMPLÉTER
+- Library (single/paired-end, strandedness and type, read length, quality encoding): TO FILL IN
 
-## 4. Design expérimental
-- Facteurs et niveaux ; niveau de référence : À COMPLÉTER
-- Réplicats biologiques / techniques : À COMPLÉTER
-- Batch / lots, confusion avec la condition ? : À COMPLÉTER
+## 4. Experimental design
+- Factors and levels; reference level: TO FILL IN
+- Biological / technical replicates: TO FILL IN
+- Batches, confounded with the condition?: TO FILL IN
 
 ## 5. Conventions
-- Système de coordonnées à chaque frontière de format : À COMPLÉTER
-- Brin : À COMPLÉTER
-- Identifiants (gènes/transcrits, avec ou sans version) : À COMPLÉTER
-- Unités (comptages bruts, TPM…) ; sens des log2FC : À COMPLÉTER
+- Coordinate system at every format boundary: TO FILL IN
+- Strand: TO FILL IN
+- Identifiers (genes/transcripts, with or without version): TO FILL IN
+- Units (raw counts, TPM…); direction of log2FC: TO FILL IN
 
-## 6. Méthodes
-- Outils et versions visées : À COMPLÉTER
-- Paramètres non par défaut et justification : À COMPLÉTER
-- Seuils (padj, |log2FC|, filtres) fixés avant de voir les résultats : À COMPLÉTER
-- Graines aléatoires : À COMPLÉTER
+## 6. Methods
+- Tools and target versions: TO FILL IN
+- Non-default parameters and justification: TO FILL IN
+- Thresholds (padj, |log2FC|, filters) fixed before seeing results: TO FILL IN
+- Random seeds: TO FILL IN
 
-## 7. Sorties
-- Fichiers, formats, colonnes, emplacement : À COMPLÉTER
+## 7. Outputs
+- Files, formats, columns, location: TO FILL IN
 
-## 8. Contraintes de calcul
-- Machine / cluster (Slurm, mémoire, temps), conteneurs, réseau : À COMPLÉTER
+## 8. Computing constraints
+- Machine / cluster (Slurm, memory, time), containers, network: TO FILL IN
 
-## 9. Critères de succès et contrôles
-- Critères mesurables : À COMPLÉTER
-- Contrôles positifs / négatifs attendus : À COMPLÉTER
-- Résultat de référence à reproduire (si existant) : À COMPLÉTER
+## 9. Success criteria and controls
+- Measurable criteria: TO FILL IN
+- Expected positive / negative controls: TO FILL IN
+- Reference result to reproduce (if any): TO FILL IN
 
-## 10. Pièges retenus (bioinfo-pitfalls) et commandes de vérification (.bioinfo/config.json)
-- À COMPLÉTER
+## 10. Relevant pitfalls (bioinfo-pitfalls) and check commands (.bioinfo/config.json)
+- TO FILL IN
 
-## 11. Hypothèses à confirmer par l'utilisatrice
-- À COMPLÉTER
+## 11. Assumptions to be confirmed by the user
+- TO FILL IN

@@ -1,13 +1,15 @@
-# PLAN — étapes d'implémentation
+# PLAN — implementation steps
 
-> Étapes petites (idéalement < 1 h), chacune avec son ou ses tests. Ordre = ordre d'implémentation.
+<!--
+Small steps (ideally < 1 h), each with its test(s). Order = implementation order.
+-->
 
-| # | Étape | Fichier(s) | Test(s) qui la prouvent | Données de test | Statut |
+| # | Step | File(s) | Test(s) proving it | Test data | Status |
 |---|---|---|---|---|---|
-| 1 | À COMPLÉTER | | | | à faire |
+| 1 | TO FILL IN | | | | todo |
 
-## Données de référence à construire (tests/data/)
-- À COMPLÉTER (contenu, cas pièges couverts, comment la valeur attendue est calculée)
+## Reference data to build (tests/data/)
+- TO FILL IN (content, trap cases covered, how the expected value is computed)
 
-## Risques et points ouverts
-- À COMPLÉTER
+## Risks and open questions
+- TO FILL IN

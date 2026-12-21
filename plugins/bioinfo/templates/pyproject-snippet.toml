@@ -1,0 +1,20 @@
+# Snippet to merge into pyproject.toml: strict tool configuration.
+# The dev tools themselves are added by `bioinfo setup` with `uv add --dev`.
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+pythonpath = ["src"]          # src/ layout: lets tests import the package
+markers = ["slow: long tests, excluded from pre-commit"]
+filterwarnings = ["error"]   # a warning (deprecation, SettingWithCopy…) fails the test
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PTH", "PD", "NPY", "RUF", "BLE", "S110"]
+# BLE: forbids blind `except Exception`; S110: forbids `try/except/pass`

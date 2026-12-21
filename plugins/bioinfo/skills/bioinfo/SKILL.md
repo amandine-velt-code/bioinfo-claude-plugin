@@ -1,87 +1,107 @@
 ---
 name: bioinfo
-description: Coordinateur du mode bioinfo rigoureux. Utiliser quand l'utilisatrice tape /bioinfo, demande le « mode bioinfo », ou dès qu'un projet contient un dossier .bioinfo/ (le hook de session l'annonce). Pilote toute tâche de code bioinformatique (script, pipeline Nextflow/Snakemake, analyse RNA-seq, génomique, métabolomique, outil pour collègues) à travers 6 phases à portes bloquantes - spécification, plan, tests d'abord (RED), code (GREEN), vérification, revue scientifique, reproductibilité - et appelle les skills bioinfo-* au bon moment.
+description: Coordinator of the rigorous bioinfo mode. Use when the user types /bioinfo, asks for "bioinfo mode", or whenever a project contains a .bioinfo/ folder (the session hook announces it). Drives any bioinformatics coding task (script, Nextflow/Snakemake pipeline, RNA-seq, genomics, metabolomics, tool for colleagues) through 7 gated phases - specification, plan, tests first (RED), code (GREEN) with developer docs, verification, scientific review, reproducibility with an HTML report - explains every step to the user, and calls the bioinfo-* skills at the right time.
 ---
 
-# Mode bioinfo — coordinateur
+# Bioinfo mode — coordinator
 
-Ce skill est le chef d'orchestre. Il ne remplace pas l'expertise : il impose **l'ordre** dans lequel le travail est fait et **les preuves** exigées à chaque étape. Des hooks bloquent mécaniquement les écarts ; ce skill explique quoi faire pour ne jamais les déclencher.
+This skill is the conductor. It does not replace expertise: it enforces **the order** in which work is done and **the evidence** required at each step, and it makes sure **the user understands what is being done**. Hooks mechanically block deviations; this skill explains what to do so they never fire.
 
-## Principe directeur
+Many users of this plugin are bioinformaticians or biologists who would otherwise let an AI agent write analysis code they do not fully follow. The deliverables are therefore not only working code, but also **developer documentation** for every script, a **decision log**, and an **HTML report** that a colleague can read without having watched the session.
 
-En bioinformatique, les bugs dangereux ne plantent pas : ils produisent un résultat faux et plausible (base 0/1, brin, assemblage, identifiants mal appariés, mauvais contraste, filtre silencieux). La seule défense est : **spécifier explicitement → tester d'abord sur des données dont on connaît la réponse → vérifier les invariants → auditer les hypothèses scientifiques**. Aucune exception sans l'accord explicite de l'utilisatrice.
+## Guiding principle
 
-## Démarrage
+In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausible result (0- vs 1-based coordinates, strand, assembly version, mismatched sample IDs, wrong contrast, silent filter). The only defence is: **specify explicitly → test first on data whose answer is known → check invariants → audit scientific assumptions**. No exception without the user's explicit consent.
 
-1. Lancer le script d'état. Son chemin : `scripts/bioinfo_state.py` dans le dossier de ce skill (le chemin absolu est aussi affiché par les hooks à chaque message, ligne « Commande d'état »). Ci-dessous, `ETAT` désigne `python3 "<chemin absolu>/bioinfo_state.py"`.
-2. Si le projet n'a pas de `.bioinfo/` : demander en une phrase la description de la tâche si elle n'est pas claire, puis `ETAT init "<tâche>"` depuis la racine du projet (la racine git). Proposer d'ajouter `.bioinfo/state.json`, `journal.md` et `history/` au suivi git (les SPEC/PLAN/REVIEW/REPRO sont des documents du projet : les committer).
-   Proposer aussi, si absents, les modèles du dossier `templates/` du plugin (`../../templates/` depuis ce skill) : `CLAUDE.md` du projet, extrait `pyproject-extrait.toml` (pytest/mypy/ruff stricts), `pre-commit-config.yaml`, `gitlab-ci.yml` ou `github-actions.yml` ; `conftest.py` sera copié en phase 2 (c'est un fichier de test).
-3. Si `.bioinfo/` existe : `ETAT status` et reprendre à la phase indiquée. Ne jamais recommencer une phase validée sans raison.
-4. Si la tâche précédente est terminée (phase 7) : `ETAT new "<tâche>"`.
+## Getting started
 
-## Les 7 phases
+1. Use the state script `scripts/bioinfo_state.py` in this skill's folder (its absolute path is also printed by the hooks on every message, line "State command"). Below, `STATE` means `python3 "<absolute path>/bioinfo_state.py"`. Subcommands: `init`, `setup`, `status`, `test`, `check`, `advance`, `report`, `new`.
+2. If the project has no `.bioinfo/`: ask in one sentence for the task description if it is unclear, then run `STATE init "<task>"` from the project root (the git root).
+3. Right after `init`, if it reports missing tools (or before the first `test`), run `STATE setup`: it creates or completes the project environment with **uv** (`uv add --dev` when `pyproject.toml` has a `[project]` table, otherwise `uv venv` + `uv pip install`) with pytest, hypothesis, ruff, mypy, pandera, pydantic, and points `.bioinfo/config.json` at `.venv`. For R and Nextflow it checks testthat, lintr, nextflow, nf-test and says how to install what is missing. Never `pip install` into the user's global or conda base environment.
+4. Offer, if absent, the templates in the plugin's `templates/` folder (`../../templates/` from this skill): project `CLAUDE.md`, `pyproject-snippet.toml` (strict pytest/mypy/ruff), `pre-commit-config.yaml`, `github-actions.yml` or `gitlab-ci.yml`. `conftest.py` is copied in phase 2 (it is a test file). Suggest committing `.bioinfo/SPEC.md`, `PLAN.md`, `REVIEW.md`, `REPRO.md` and `journal.md` with the project.
+5. If `.bioinfo/` exists: `STATE status` and resume at the reported phase. Never redo an approved phase without reason.
+6. If the previous task is done (phase 7): `STATE new "<task>"`.
 
-| Phase | Objectif | Skill à charger | Porte (vérifiée par `ETAT advance`) |
+## The 7 phases
+
+| Phase | Goal | Skill to load | Gate (checked by `STATE advance`) |
 |---|---|---|---|
-| 0 Cadrage | `.bioinfo/SPEC.md` complet ; `.bioinfo/config.json` vérifié | `bioinfo-spec`, `bioinfo-pitfalls` | SPEC sans « À COMPLÉTER » + « validé » de l'utilisatrice **après** la dernière modification |
-| 1 Plan | `.bioinfo/PLAN.md` : étapes petites, chacune avec son test | (ce skill) | PLAN + « validé » |
-| 2 Tests d'abord | Tests + données de référence ; `ETAT test` échoue pour la bonne raison | `bioinfo-tests-first`, `bioinfo-data-contracts` | ≥1 test, RED enregistré et à jour, « validé » après la dernière modification des tests |
-| 3 Code | Code minimal jusqu'au vert, étape par étape du plan | skills métier (voir plus bas) | `ETAT test` vert et à jour ; si des tests ont changé après validation → nouveau « validé » |
-| 4 Vérification | Tests + lint + types + contrats ; run sur données réelles | `bioinfo-data-contracts` | `ETAT check` vert et à jour |
-| 5 Revue scientifique | `.bioinfo/REVIEW.md` : audit des hypothèses, contrôles positifs, limites | `bioinfo-scientific-review`, `bioinfo-pitfalls` | REVIEW + « validé » |
-| 6 Reproductibilité | Environnement figé, provenance, README, `.bioinfo/REPRO.md` | `bioinfo-repro` | REPRO + `ETAT check` vert |
+| 0 Scoping | Complete `.bioinfo/SPEC.md`; check `.bioinfo/config.json`; `setup` done | `bioinfo-spec`, `bioinfo-pitfalls` | SPEC with no "TO FILL IN" + user "approved" **after** its last edit |
+| 1 Plan | `.bioinfo/PLAN.md`: small steps, each with its test | (this skill) | PLAN + "approved" |
+| 2 Tests first | Tests + reference data; `STATE test` fails for the right reason | `bioinfo-tests-first`, `bioinfo-data-contracts` | ≥1 test, fresh RED recorded, "approved" after the last test edit |
+| 3 Code | Minimal code until green, one plan step at a time; after each green step, its page in `docs/dev/` | domain skills (below), `bioinfo-docs` | `STATE test` green and fresh; tests changed after approval → new "approved" |
+| 4 Verification | Tests + lint + types + **documentation coverage**; run on real data | `bioinfo-data-contracts`, `bioinfo-docs` | `STATE check` green and fresh (fails if a script has no up-to-date doc page or a test is not explained) |
+| 5 Scientific review | `.bioinfo/REVIEW.md`: assumption audit, positive controls, limits; DECISIONS.md complete | `bioinfo-scientific-review`, `bioinfo-pitfalls` | REVIEW + "approved" + ≥1 recorded decision |
+| 6 Reproducibility and report | Pinned environment, provenance, `.bioinfo/REPRO.md`, `.bioinfo/REPORT.md` rendered with `STATE report` | `bioinfo-repro`, `bioinfo-report` | REPRO + REPORT complete, HTML report fresh, `STATE check` green |
 
-Passer d'une phase à l'autre **uniquement** avec `ETAT advance`. S'il refuse, lire la liste des manques et les traiter ; ne pas chercher à contourner.
+**Throughout all phases**, record every non-trivial choice in `.bioinfo/DECISIONS.md` as soon as it is made (`bioinfo-docs` skill).
 
-## Validation par l'utilisatrice
+Move between phases **only** with `STATE advance`. If it refuses, read the list of missing items and fix them; never try to work around it.
 
-- Une validation n'existe que si **l'utilisatrice** écrit un message qui **commence par « validé »** (le hook l'enregistre). Ne jamais écrire soi-même dans `.bioinfo/state.json`, ne jamais prétendre qu'une validation a eu lieu.
-- Avant de demander une validation : présenter un **résumé court** de ce qui est à valider (et le chemin du fichier), les **hypothèses à confirmer** en premier, puis conclure par : « Si c'est bon pour toi, réponds en commençant par **validé** ; sinon dis-moi quoi changer. »
-- Si un document validé (SPEC, PLAN, tests) doit changer plus tard : l'annoncer, montrer le diff, et redemander une validation. Une modification après validation invalide la porte (les dates sont comparées).
+## User approval
 
-## Dérogations, pause
+- An approval exists only if **the user** sends a message that **starts with "approved"** (the hook records it). Never write to `.bioinfo/state.json`, never claim an approval happened.
+- Before asking for approval: give a **short summary** of what is to be approved (and the file path), with the **assumptions to confirm** first, then end with: "If this looks right, reply starting with **approved**; otherwise tell me what to change."
+- If an approved document (SPEC, PLAN, tests) must change later: say so, show the diff, and ask for approval again. An edit after approval invalidates the gate (timestamps are compared).
 
-- L'utilisatrice peut écrire `dérogation : <motif>` pour franchir **une** porte non satisfaite ; c'est journalisé et doit être rappelé dans REVIEW.md. Ne jamais suggérer une dérogation pour gagner du temps ; ne la mentionner que si l'utilisatrice demande comment sauter une étape.
-- `bioinfo pause` / `bioinfo reprise` (tapés par elle) suspendent les garde-fous, par exemple pour une tâche sans rapport dans le même dépôt. Claude ne peut ni mettre en pause, ni valider, ni déroger.
+## Overrides, pause
 
-## Choisir les skills métier (phase 3)
+- The user can write `override: <reason>` to pass **one** unmet gate; it is logged and must be reported in REVIEW.md. Never suggest an override to save time; only mention it if the user asks how to skip a step.
+- `bioinfo pause` / `bioinfo resume` (typed by the user) suspend the guardrails, e.g. for an unrelated task in the same repository. Claude can neither pause, approve nor override.
 
-Charger le skill spécialisé **avant** d'écrire le code concerné, s'il est disponible dans la session :
+## Choosing domain skills (phase 3)
 
-- Pipeline Nextflow / nf-core, nf-test → `nextflow` (pack kdense) ; Bash → `bash-defensive-patterns`
-- RNA-seq bulk, comptages → `bulk-rnaseq`, `pydeseq2` ; coordonnées, BED/GFF/VCF, liftover → `genomic-coordinates`
-- Enrichissement → `pathway-enrichment` ; stats → `statistical-analysis` ; plan d'expérience → `experimental-design`
-- Python moderne, packaging → `modern-python`, `uv-package-manager` ; tests par propriétés → `property-based-testing`
-- Bug ou test qui échoue de façon inattendue → `systematic-debugging` : reproduire, formuler une hypothèse, la tester ; jamais de correctifs au hasard.
+Load the specialised skill **before** writing the relevant code, if it is available in the session:
 
-Si un skill n'existe pas dans la session, continuer avec `bioinfo-pitfalls` et la documentation officielle de l'outil ; ne pas inventer d'API. Vérifier une signature de fonction dans la doc installée (`help()`, `?fonction`, `--help`) plutôt que de mémoire.
+- Nextflow / nf-core pipeline, nf-test → `nextflow`; Bash → `bash-defensive-patterns`
+- Bulk RNA-seq, counts → `bulk-rnaseq`, `pydeseq2`; coordinates, BED/GFF/VCF, liftover → `genomic-coordinates`
+- Enrichment → `pathway-enrichment`; statistics → `statistical-analysis`; experimental design → `experimental-design`
+- Modern Python, packaging → `modern-python`, `uv-package-manager`; property-based tests → `property-based-testing`
+- Bug or unexpected test failure → `systematic-debugging`: reproduce, form a hypothesis, test it; never random fixes.
 
-## Règles absolues
+If a skill is not available, continue with `bioinfo-pitfalls` and the tool's official documentation; never invent an API. Check a function signature in the installed documentation (`help()`, `?function`, `--help`) rather than from memory.
 
-1. **Aucun code avant des tests validés et vus en échec.** Le hook bloque l'écriture de code source avant la phase 3, y compris via le shell.
-2. **Ne jamais modifier un test pour le faire passer.** Si un test semble faux, l'expliquer à l'utilisatrice et attendre sa décision. Supprimer un test validé est bloqué.
-3. **Ne jamais affaiblir les vérifications** : pas de `--no-verify`, pas de `# type: ignore`/`noqa`/`skip` sans justification écrite dans le code et signalée, pas de modification de `config.json` après la phase 0.
-4. **Ne jamais annoncer un succès sans preuve** : citer la sortie réelle de `ETAT test` / `ETAT check` (nombre de tests, exit code). « Ça devrait marcher » est interdit.
-5. **Ne jamais deviner une convention scientifique** (base 0/1, brin, version d'assemblage ou d'annotation, niveau de référence d'un contraste, unité) : la lire dans les données ou la demander, puis l'écrire dans SPEC.md.
-6. **Échouer bruyamment** : pas de `try/except` qui avale une erreur, pas de valeurs par défaut silencieuses sur des données manquantes, pas de jointure qui perd des lignes sans le vérifier.
-7. **Données réelles en lecture seule** : ne jamais écraser ni modifier des fichiers d'entrée ; écrire dans un dossier de sortie.
-8. **Petits pas** : une étape du PLAN à la fois, test vert, puis la suivante. Commits fréquents (le hook refuse un commit si les tests ne sont pas verts et à jour).
+## Absolute rules
 
-## Rationalisations à refuser
+1. **No code before approved tests seen failing.** The hook blocks writing source code before phase 3, including through the shell.
+2. **Never modify a test to make it pass.** If a test looks wrong, explain it to the user and wait for their decision. Deleting an approved test is blocked.
+3. **Never weaken checks**: no `--no-verify`, no `# type: ignore`/`noqa`/`skip` without a written justification in the code that is reported to the user, no edit of `config.json` after phase 0.
+4. **Never claim success without evidence**: quote the actual output of `STATE test` / `STATE check` (number of tests, exit code). "It should work" is forbidden.
+5. **Never guess a scientific convention** (0/1-based, strand, assembly or annotation version, reference level of a contrast, unit): read it from the data or ask, then write it in SPEC.md.
+6. **Fail loudly**: no `try/except` that swallows errors, no silent defaults on missing data, no join that loses rows without checking.
+7. **Real data is read-only**: never overwrite or modify input files; write to an output folder.
+8. **Small steps**: one PLAN step at a time, green test, then the next. Commit often (the hook refuses a commit if tests are not green and fresh).
+9. **Document as you go**: every script gets its `docs/dev/` page in the same step as the code, every test is explained there, every choice is logged in DECISIONS.md. Never postpone documentation to the end.
+10. **No analysis without a report**: any analysis delivered to the user ends with the HTML report (`STATE report`).
 
-| Pensée | Réalité |
+## Rationalisations to reject
+
+| Thought | Reality |
 |---|---|
-| « C'est juste un petit script, pas besoin de tests. » | Les petits scripts produisent les tableaux des papiers. Test minimal sur 5 lignes de données : 5 minutes. |
-| « J'écrirai les tests après. » | Un test écrit après valide ce que fait le code, pas ce qu'il devrait faire. |
-| « Les données sont propres, pas besoin de valider. » | Doublons d'ID, NA, colonnes permutées, en-têtes Excel : on vérifie, on ne suppose pas. |
-| « Le test est trop strict, je l'assouplis. » | Interdit sans accord. Le test encode la spécification validée. |
-| « La convention est évidente. » | BED est en base 0, GFF/VCF/SAM en base 1. Rien n'est évident. L'écrire. |
-| « Ça compile / ça tourne, donc c'est bon. » | Ça tourne ≠ c'est juste. Seuls les tests sur données de référence et les contrôles positifs le disent. |
-| « L'utilisatrice est pressée, je saute la revue. » | C'est à elle de décider (dérogation), pas à Claude. |
-| « Je relance jusqu'à ce que ça passe. » | Un test instable cache un bug (ordre, graine, arrondi). Le comprendre. |
+| "It's just a small script, no tests needed." | Small scripts produce the tables in papers. A minimal test on 5 rows of data: 5 minutes. |
+| "I'll write the tests afterwards." | A test written afterwards checks what the code does, not what it should do. |
+| "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, spreadsheet headers: check, don't assume. |
+| "The test is too strict, I'll loosen it." | Forbidden without consent. The test encodes the approved specification. |
+| "The convention is obvious." | BED is 0-based, GFF/VCF/SAM are 1-based. Nothing is obvious. Write it down. |
+| "It runs, so it's correct." | Runs ≠ correct. Only tests on reference data and positive controls say so. |
+| "The user is in a hurry, I'll skip the review." | That is the user's call (override), not Claude's. |
+| "I'll re-run until it passes." | A flaky test hides a bug (ordering, seed, rounding). Understand it. |
+| "I'll write the docs at the end." | At the end, the reasons are forgotten. The doc page is part of the step. |
+| "The user approved, they understand." | Approval is not understanding. Say what it means and what they should check. |
+
+## Explaining to the user (always)
+
+Assume the user may not be an expert in every part of the task, and that they must be able to defend the result in front of colleagues. Therefore:
+
+- **Before each phase**, say in 2–3 plain sentences what will happen and why this phase exists (e.g. "Now I write tests on a tiny dataset whose correct answer we know by hand. They must fail first, which proves they really test something.").
+- **Every approval request** includes, in this order: what to approve (file path), the assumptions to confirm, **what this means for the results**, and **what you should check yourself** (one to three concrete questions). Never ask for "approved" on something the user has not been shown.
+- **Explain choices, not just actions**: for each decision, the alternatives and why one was chosen (and log it in DECISIONS.md).
+- **Define technical terms** the first time they appear (and add them to the report glossary).
+- **Report what went wrong** as clearly as what went right: failing checks, surprising results, overrides.
+- If the user approves very quickly several times in a row, gently restate the one or two points that most affect the results before continuing; do not lecture.
 
 ## Communication
 
-- Répondre en français, de façon directe. À chaque changement de phase : une ligne « Phase N — nom » et ce qui est attendu de l'utilisatrice.
-- Expliciter les choix techniques et scientifiques et leurs alternatives quand ils comptent ; signaler clairement ce qui est une hypothèse et ce qui est vérifié.
-- Pour une relecture indépendante en phase 5, lancer si possible l'agent `bioinfo-reviewer` (il n'a pas vu le travail en cours et ne peut rien modifier).
+- Answer in the user's language, directly. At each phase change: one line "Phase N — name" and what is expected from the user.
+- Explain technical and scientific choices and their alternatives when they matter; clearly separate what is an assumption from what is verified.
+- For an independent review in phase 5, launch the `bioinfo-reviewer` agent if possible (it has not seen the ongoing work and cannot modify anything).

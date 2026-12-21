@@ -1,37 +1,40 @@
 ---
 name: bioinfo-repro
-description: Phase 6 du mode bioinfo - rendre une analyse ou un pipeline bioinformatique reproductible et livrable, consigné dans .bioinfo/REPRO.md. Utiliser pour figer les environnements (uv.lock, conda/mamba, renv.lock), épingler les conteneurs, consigner versions, paramètres, graines et checksums, enregistrer la provenance (commit git dans les sorties), configurer pre-commit et la CI GitLab, et documenter la relance sur cluster Slurm.
+description: Phase 6 of bioinfo mode - make a bioinformatics analysis or pipeline reproducible and deliverable, recorded in .bioinfo/REPRO.md. Use to pin environments (uv.lock, conda/mamba/pixi, renv.lock), pin containers, record versions, parameters, seeds and checksums, record provenance (git commit in outputs), set up pre-commit and CI (GitHub Actions or GitLab CI), and document how to re-run on a Slurm cluster.
 ---
 
-# Reproductibilité et livraison
+# Reproducibility and delivery
 
-Critère : une collègue, dans un an, sur le cluster, peut relancer l'analyse à partir du dépôt git et obtenir les mêmes résultats (ou des résultats dont les écarts sont expliqués).
+Criterion: a colleague, a year from now, on the cluster, can re-run the analysis from the git repository and get the same results (or results whose differences are explained).
 
-Les modèles cités sont dans le dossier `templates/` à la racine du plugin (`../../templates/` depuis le dossier de ce skill).
+The templates mentioned are in the plugin's `templates/` folder (`../../templates/` from this skill's folder).
 
-## Liste à traiter (et à cocher dans REPRO.md)
+## Checklist (tick it in REPRO.md)
 
-**Environnement**
-- Python : `uv` avec `uv.lock` commité (ou `pixi.lock` / conda `environment.yml` avec versions épinglées). Pas de `pip install` non consigné.
-- R : `renv` avec `renv.lock` commité ; version de R notée ; Bioconductor : version de release notée.
-- Conteneurs : images épinglées par version **et** de préférence par digest (`@sha256:`), jamais `:latest`. Préférer les images BioContainers / Seqera Containers versionnées.
-- Nextflow : version minimale dans `manifest.nextflowVersion`, profils (`slurm`, `apptainer`/`singularity`, `test`), `params` documentés dans `nextflow_schema.json`.
+**Environment**
+- Python: `uv` with `uv.lock` committed (the `setup` skill already uses `uv add --dev` when the project has a `pyproject.toml`); otherwise `pixi.lock` or a conda `environment.yml` with pinned versions. No unrecorded `pip install`.
+- R: `renv` with `renv.lock` committed; R version recorded; Bioconductor release recorded.
+- Containers: images pinned by version **and** preferably by digest (`@sha256:`), never `:latest`. Prefer versioned BioContainers / Seqera Containers images.
+- Nextflow: minimum version in `manifest.nextflowVersion`, profiles (`slurm`, `apptainer`/`singularity`, `test`), `params` documented in `nextflow_schema.json`.
 
 **Provenance**
-- Chaque sortie importante porte ou accompagne : commit git du code (`git rev-parse HEAD`, et l'indication d'un dépôt modifié non commité), versions des outils (à la manière du `versions.yml` de nf-core), paramètres effectifs, date, graine.
-- Checksums des entrées (md5/sha256) consignés ; références (FASTA, GTF) identifiées par version et checksum.
-- Graines aléatoires fixées, consignées, et passées à chaque outil stochastique.
+- Each important output carries or comes with: git commit of the code (`git rev-parse HEAD`, plus a flag if the working tree is dirty), tool versions (like nf-core's `versions.yml`), effective parameters, date, seed.
+- Input checksums (md5/sha256) recorded; references (FASTA, GTF) identified by version and checksum.
+- Random seeds fixed, recorded, and passed to every stochastic tool.
 
-**Qualité automatisée**
-- `pre-commit` installé (`pre-commit install`) avec la configuration fournie : ruff, format, mypy, tests rapides, blocage des gros fichiers et des secrets. Modèle : `templates/pre-commit-config.yaml` du plugin.
-- CI (GitLab CI ou GitHub Actions selon l'hébergement du dépôt) : tests + lint + types à chaque push ; test de pipeline sur le jeu minuscule si les runners le permettent. Modèles : `templates/gitlab-ci.yml`, `templates/github-actions.yml`.
-- `.gitignore` : données volumineuses, `work/`, `results/`, `.nextflow*`, environnements.
+**Automated quality**
+- `pre-commit` installed (`pre-commit install`) with the provided configuration: ruff, format, mypy, fast tests, blocking large files and secrets. Template: `templates/pre-commit-config.yaml`.
+- CI: tests + lint + types on every push; pipeline test on the tiny dataset if runners allow it. Templates: `templates/github-actions.yml`, `templates/gitlab-ci.yml`.
+- `.gitignore`: large data, `work/`, `results/`, `.nextflow*`, environments.
 
 **Documentation**
-- README : objectif, installation de l'environnement, commande exacte de relance (en local et via Slurm/sbatch), entrées attendues, sorties produites, durée et ressources indicatives, contact.
-- `CHANGELOG` ou notes de version si l'outil est partagé ; licence.
-- Pour un outil destiné aux collègues : installation en module (Lmod) ou conteneur, et un exemple minimal fonctionnel.
+- README: purpose, environment installation, exact re-run command (local and via Slurm/sbatch), expected inputs, produced outputs, indicative runtime and resources, contact.
+- `CHANGELOG` or release notes if the tool is shared; licence.
+- For a tool meant for colleagues: installation as an environment module (Lmod) or container, and a minimal working example.
 
-**Clôture**
-- `ETAT check` vert, puis commit (le hook refuse sinon), puis `ETAT advance`.
-- Proposer un tag git de version si c'est une livraison.
+**Report**
+- Write `.bioinfo/REPORT.md` and render it with `STATE report` (`bioinfo-report` skill). The phase 6 gate requires an HTML report more recent than the code and the `.bioinfo` documents.
+
+**Wrap-up**
+- `STATE check` green (tests, lint, types, developer docs), then commit (the hook refuses otherwise), then `STATE advance`.
+- Suggest a git version tag for a release.

@@ -1,16 +1,16 @@
-# REPRO — reproductibilité et livraison
+# REPRO — reproducibility and delivery
 
-- [ ] Environnement figé (fichier de verrouillage commité) : À COMPLÉTER
-- [ ] Conteneurs épinglés (version + digest) : À COMPLÉTER
-- [ ] Versions des outils consignées dans les sorties : À COMPLÉTER
-- [ ] Commit git, paramètres, graines et date consignés avec les sorties : À COMPLÉTER
-- [ ] Checksums des entrées et des références : À COMPLÉTER
-- [ ] pre-commit installé et passant : À COMPLÉTER
-- [ ] CI GitLab verte : À COMPLÉTER
-- [ ] README : installation, commande exacte de relance (local et Slurm), entrées, sorties, ressources : À COMPLÉTER
-- [ ] .gitignore (données, work/, results/, environnements) : À COMPLÉTER
+- [ ] Pinned environment (lock file committed): TO FILL IN
+- [ ] Containers pinned (version + digest): TO FILL IN
+- [ ] Tool versions recorded with the outputs: TO FILL IN
+- [ ] Git commit, parameters, seeds and date recorded with the outputs: TO FILL IN
+- [ ] Checksums of inputs and references: TO FILL IN
+- [ ] pre-commit installed and passing: TO FILL IN
+- [ ] CI green: TO FILL IN
+- [ ] README: installation, exact re-run command (local and Slurm), inputs, outputs, resources: TO FILL IN
+- [ ] .gitignore (data, work/, results/, environments): TO FILL IN
 
-## Commande de relance complète
+## Full re-run command
 ```bash
-# À COMPLÉTER
+# TO FILL IN
 ```

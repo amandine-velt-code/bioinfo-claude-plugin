@@ -1,24 +1,24 @@
 ---
 name: bioinfo-data-contracts
-description: Valider les données aux frontières d'un script ou pipeline bioinformatique et faire échouer bruyamment le code sur toute anomalie. Utiliser pour écrire des schémas de samplesheets, matrices de comptage, tables de métadonnées, GTF/BED/VCF, avec pandera ou pydantic en Python et des vérifications stopifnot ou checkmate en R, et pour poser des invariants (échantillons appariés, comptages entiers positifs, jointures sans perte).
+description: Validate data at the boundaries of a bioinformatics script or pipeline and make the code fail loudly on any anomaly. Use to write schemas for sample sheets, count matrices, metadata tables, GTF/BED/VCF with pandera or pydantic in Python and stopifnot or checkmate in R, and to enforce invariants (matched samples, non-negative integer counts, lossless joins).
 ---
 
-# Contrats de données
+# Data contracts
 
-Un script bioinfo doit **refuser** des données incohérentes plutôt que produire un résultat. Valider à chaque frontière : lecture des entrées, entre deux étapes, avant l'écriture des sorties.
+A bioinformatics script must **refuse** inconsistent data rather than produce a result. Validate at every boundary: reading inputs, between two steps, before writing outputs.
 
-## Ce qu'il faut toujours vérifier
+## Always check
 
-- **Échantillons** : mêmes identifiants, même ordre, entre samplesheet, matrice, métadonnées et blocs omiques (RNA-seq ↔ métabolomique). Vérifier l'égalité des ensembles **et** de l'ordre ; réordonner explicitement, jamais implicitement.
-- **Identifiants** : uniques, sans espaces finaux, format attendu (regex), versions cohérentes (avec/sans suffixe `.1`).
-- **Valeurs** : comptages bruts entiers ≥ 0 (pas de TPM donné à DESeq2), pas de NA inattendus, plages plausibles, unités.
-- **Jointures et filtres** : nombre de lignes avant/après, logué ; une jointure qui perd des lignes doit être voulue et justifiée.
-- **Fichiers** : existence, non-vides, compression attendue, en-têtes, nommage des chromosomes compatible avec la référence.
+- **Samples**: same IDs, same order, across sample sheet, matrix, metadata and omics blocks (RNA-seq ↔ metabolomics). Check equality of the sets **and** of the order; reorder explicitly, never implicitly.
+- **Identifiers**: unique, no trailing spaces, expected format (regex), consistent versions (with/without `.1` suffix).
+- **Values**: raw counts are non-negative integers (never give TPM to DESeq2), no unexpected NAs, plausible ranges, units.
+- **Joins and filters**: row counts before/after, logged; a join that loses rows must be intended and justified.
+- **Files**: exist, non-empty, expected compression, headers, chromosome naming compatible with the reference.
 
 ## Python
 
 ```python
-import pandera.pandas as pa  # pandera >= 0.24 ; sinon `import pandera as pa`
+import pandera.pandas as pa  # pandera >= 0.24; otherwise `import pandera as pa`
 from pydantic import BaseModel, field_validator
 from pathlib import Path
 
@@ -31,9 +31,9 @@ class Sample(BaseModel):
 
     @field_validator("fastq_1", "fastq_2")
     @classmethod
-    def existe(cls, p: Path | None) -> Path | None:
+    def exists(cls, p: Path | None) -> Path | None:
         if p is not None and not p.is_file():
-            raise ValueError(f"fichier introuvable : {p}")
+            raise ValueError(f"file not found: {p}")
         return p
 
 counts_schema = pa.DataFrameSchema(
@@ -44,47 +44,47 @@ counts_schema = pa.DataFrameSchema(
 )
 
 def check_alignment(counts, samples: list[Sample]) -> None:
-    attendus = [s.sample for s in samples]
-    if list(counts.columns) != attendus:
-        manquants = set(attendus) - set(counts.columns)
-        en_trop = set(counts.columns) - set(attendus)
-        raise ValueError(f"échantillons non alignés ; manquants={manquants}, en trop={en_trop}, "
-                         "ou ordre différent")
+    expected = [s.sample for s in samples]
+    if list(counts.columns) != expected:
+        missing = set(expected) - set(counts.columns)
+        extra = set(counts.columns) - set(expected)
+        raise ValueError(f"samples not aligned; missing={missing}, extra={extra}, "
+                         "or different order")
 
 def merge_strict(left, right, on, how="inner"):
     out = left.merge(right, on=on, how=how, validate="one_to_one", indicator=True)
-    perdus = len(left) - (out["_merge"] != "right_only").sum()
-    if perdus:
-        raise ValueError(f"jointure : {perdus} lignes de gauche perdues sur {on}")
+    lost = len(left) - (out["_merge"] != "right_only").sum()
+    if lost:
+        raise ValueError(f"join: {lost} left rows lost on {on}")
     return out.drop(columns="_merge")
 ```
 
-Vérifier la version de pandera installée avant d'écrire l'import (l'API a évolué) : `python -c "import pandera; print(pandera.__version__)"`.
+Check the installed pandera version before writing the import (the API changed): `python -c "import pandera; print(pandera.__version__)"`.
 
 ## R
 
 ```r
 check_counts <- function(counts, coldata) {
   stopifnot(
-    "matrice non numérique" = is.numeric(counts),
-    "comptages négatifs" = all(counts >= 0, na.rm = TRUE),
-    "NA dans les comptages" = !anyNA(counts),
-    "comptages non entiers (TPM ?)" = all(counts == round(counts)),
-    "gènes dupliqués" = !anyDuplicated(rownames(counts)),
-    "échantillons non alignés" = identical(colnames(counts), rownames(coldata))
+    "non-numeric matrix" = is.numeric(counts),
+    "negative counts" = all(counts >= 0, na.rm = TRUE),
+    "NA in counts" = !anyNA(counts),
+    "non-integer counts (TPM?)" = all(counts == round(counts)),
+    "duplicated genes" = !anyDuplicated(rownames(counts)),
+    "samples not aligned" = identical(colnames(counts), rownames(coldata))
   )
   invisible(counts)
 }
 ```
 
-`checkmate` (`assert_data_frame`, `assert_names`, `assert_integerish`) donne des messages plus riches si le paquet est disponible.
+`checkmate` (`assert_data_frame`, `assert_names`, `assert_integerish`) gives richer messages if the package is available.
 
 ## Nextflow
 
-Valider la samplesheet avec `nf-schema` (`samplesheetToList` + `assets/schema_input.json`) : colonnes obligatoires, motifs des chemins, unicité des échantillons. Valider les `params` avec `nextflow_schema.json`.
+Validate the sample sheet with `nf-schema` (`samplesheetToList` + `assets/schema_input.json`): required columns, path patterns, unique samples. Validate `params` with `nextflow_schema.json`.
 
 ## Style
 
-- Erreurs explicites avec le contexte utile (quel échantillon, quelle ligne, quel fichier).
-- Pas de `except Exception: pass`, pas de `na.rm = TRUE` qui masque un problème non compris, pas de `fillna(0)` sans justification écrite.
-- Journaliser les tailles à chaque étape (nombre de gènes après filtre, d'échantillons, de variants).
+- Explicit errors with useful context (which sample, which line, which file).
+- No `except Exception: pass`, no `na.rm = TRUE` hiding a problem that is not understood, no `fillna(0)` without a written justification.
+- Log sizes at each step (number of genes after filtering, samples, variants).

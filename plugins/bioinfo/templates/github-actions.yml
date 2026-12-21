@@ -1,4 +1,4 @@
-# Copier dans .github/workflows/tests.yml (dépôt GitHub).
+# Copy to .github/workflows/tests.yml (GitHub repository).
 name: tests
 on: [push, pull_request]
 jobs:

@@ -1,30 +1,30 @@
-# REVIEW — revue scientifique
+# REVIEW — scientific review
 
-## Points critiques (à lire en premier)
-- À COMPLÉTER
+## Critical points (read first)
+- TO FILL IN
 
-## Traçabilité SPEC → code → test
-| Élément de la SPEC | Appliqué où (fichier:ligne) | Vérifié par (test) | Statut |
+## Traceability SPEC → code → test
+| SPEC item | Applied where (file:line) | Checked by (test) | Status |
 |---|---|---|---|
-| À COMPLÉTER | | | |
+| TO FILL IN | | | |
 
-## Journal : dérogations et modifications après validation
-- À COMPLÉTER (ou « aucune »)
+## Journal: overrides and edits after approval
+- TO FILL IN (or "none")
 
-## Plausibilité sur données réelles
-| Vérification | Attendu | Observé (commande / sortie) | Conclusion |
+## Plausibility on real data
+| Check | Expected | Observed (command / output) | Conclusion |
 |---|---|---|---|
-| Contrôles positifs | À COMPLÉTER | | |
-| Contrôles négatifs / permutation | À COMPLÉTER | | |
-| Ordres de grandeur, ACP, distribution des p-valeurs | À COMPLÉTER | | |
+| Positive controls | TO FILL IN | | |
+| Negative controls / permutation | TO FILL IN | | |
+| Orders of magnitude, PCA, p-value distribution | TO FILL IN | | |
 
-## Sensibilité aux choix arbitraires
-- À COMPLÉTER
+## Sensitivity to arbitrary choices
+- TO FILL IN
 
-## Relecture indépendante (agent bioinfo-reviewer)
-| Remarque | Gravité | Décision (corrigée / refusée + raison) |
+## Independent review (bioinfo-reviewer agent)
+| Remark | Severity | Decision (fixed / rejected + reason) |
 |---|---|---|
-| À COMPLÉTER | | |
+| TO FILL IN | | |
 
-## Limites et points à valider expérimentalement
-- À COMPLÉTER
+## Limitations and points to validate experimentally
+- TO FILL IN

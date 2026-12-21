@@ -1,62 +1,63 @@
 ---
 name: bioinfo-tests-first
-description: Phase 2 du mode bioinfo - écrire les tests avant le code (TDD adapté à la bioinformatique). Utiliser pour concevoir des données de référence minuscules dont la réponse est connue à la main, des tests unitaires pytest ou testthat, des invariants, des tests par propriétés (hypothesis), des tests de non-régression et des tests de pipeline nf-test, puis constater l'échec (RED) avant toute implémentation.
+description: Phase 2 of bioinfo mode - write tests before code (TDD adapted to bioinformatics). Use to design tiny reference datasets whose answer is known by hand, pytest or testthat unit tests, invariants, property-based tests (hypothesis), regression tests and nf-test pipeline tests, then confirm the failure (RED) before any implementation.
 ---
 
-# Tests d'abord
+# Tests first
 
-Règle de fer : **le code de production n'existe que pour faire passer un test validé que l'on a vu échouer.** Un test qu'on n'a jamais vu échouer ne prouve rien.
+Iron rule: **production code exists only to make an approved test pass that was seen failing.** A test never seen failing proves nothing.
 
 ## Cycle
 
-1. Pour chaque étape du PLAN, écrire le ou les tests correspondants (seuls les fichiers de test et les données de test sont autorisés en phase 2 ; le hook bloque le reste).
-2. Lancer `ETAT test`. Il doit échouer **pour la bonne raison** : fonction absente, résultat différent de l'attendu. Une erreur de syntaxe, un import cassé dans le test lui-même, un outil manquant ne sont pas un RED valable : corriger et relancer.
-3. Présenter les tests à l'utilisatrice : ce que chacun vérifie en une ligne, les valeurs attendues et **comment elles ont été calculées** (à la main, par un outil de référence, par la littérature). Demander « validé ».
-4. En phase 3 : écrire le code **minimal** pour passer au vert, une étape à la fois. Refactoriser seulement quand tout est vert.
+1. For each PLAN step, write the corresponding test(s) (only test files and test data are allowed in phase 2; the hook blocks everything else).
+2. Run `STATE test`. It must fail **for the right reason**: missing function, result different from the expected one. A syntax error, a broken import inside the test itself, or a missing tool is not a valid RED: fix and re-run. If tools are missing, run the `setup` skill.
+3. Present the tests to the user: what each one checks in one line, the expected values and **how they were computed** (by hand, with a reference tool, from the literature). Ask for "approved".
+4. In phase 3: write the **minimal** code to go green, one step at a time. Refactor only when everything is green.
+5. Document each test, by its exact name, in the `Tests` table of the developer doc page of the script it covers (`bioinfo-docs` skill): what it checks and why it matters. Give each test a descriptive name and a one-line docstring or comment so the page and the code tell the same story. `check` fails if a test is not explained in `docs/dev/`.
 
-## Données de référence (le cœur du dispositif)
+## Reference data (the heart of the approach)
 
-- **Minuscules et calculables à la main** : 3 gènes × 4 échantillons, 10 lectures, un VCF de 5 variants, un GTF de 2 gènes dont un sur le brin −. Placer dans `tests/data/`.
-- **Construites pour piéger** : un gène sur le brin −, un intervalle en début de chromosome (coordonnée 0/1), un identifiant dupliqué, une valeur manquante, un échantillon dans un ordre différent entre la samplesheet et la matrice, un chromosome `chr10` (tri lexicographique), un fichier compressé, des fins de ligne Windows.
-- **Valeur attendue indépendante du code** : calculée à la main ou par un outil de référence (samtools, bedtools, DESeq2 R officiel), jamais en exécutant le code testé puis en copiant sa sortie.
-- Petits extraits de vraies données acceptables (quelques Ko), avec leur provenance dans un `tests/data/README.md`.
+- **Tiny and computable by hand**: 3 genes × 4 samples, 10 reads, a 5-variant VCF, a 2-gene GTF with one gene on the minus strand. Put it in `tests/data/`.
+- **Built to catch traps**: a minus-strand gene, an interval at the start of a chromosome (0/1-based), a duplicate ID, a missing value, samples in a different order in the sample sheet and the matrix, a `chr10` chromosome (lexicographic sort), a compressed file, Windows line endings.
+- **Expected value independent of the code**: computed by hand or with a reference tool (samtools, bedtools, the official DESeq2 in R), never by running the code under test and copying its output.
+- Small excerpts of real data are fine (a few KB), with their provenance in `tests/data/README.md`.
 
-## Types de tests à combiner
+## Test types to combine
 
-| Type | Pour quoi | Outil |
+| Type | Purpose | Tool |
 |---|---|---|
-| Exemple | Entrée minuscule → sortie exacte connue | pytest, testthat |
-| Invariant | Propriété toujours vraie : comptages ≥ 0, mêmes échantillons en entrée et sortie, somme conservée, pas de doublon d'ID | assertions dans les tests et dans le code (`bioinfo-data-contracts`) |
-| Propriété | Sur des milliers d'entrées générées : aller-retour BED↔GFF, idempotence d'une normalisation, ordre des échantillons sans effet | `hypothesis` (Python) |
-| Erreur | Entrée invalide → erreur explicite et message clair, pas un résultat silencieux | `pytest.raises`, `expect_error` |
-| Non-régression | Sortie d'un petit run comparée à une référence figée (md5 ou tolérance numérique) | pytest + fichier attendu, `nf-test` snapshots |
-| Pipeline | Le workflow complet tourne sur le jeu minuscule et produit les fichiers attendus | `nf-test` (profil test, conteneurs) |
+| Example | Tiny input → exact known output | pytest, testthat |
+| Invariant | Always-true property: counts ≥ 0, same samples in and out, conserved sums, no duplicate IDs | assertions in tests and in code (`bioinfo-data-contracts`) |
+| Property | On thousands of generated inputs: BED↔GFF round trip, idempotent normalisation, sample order has no effect | `hypothesis` (Python) |
+| Error | Invalid input → explicit error with a clear message, not a silent result | `pytest.raises`, `expect_error` |
+| Regression | Output of a small run compared with a frozen reference (md5 or numeric tolerance) | pytest + expected file, `nf-test` snapshots |
+| Pipeline | The full workflow runs on the tiny dataset and produces the expected files | `nf-test` (test profile, containers) |
 
-## Exemples
+## Examples
 
 ```python
 # tests/test_coords.py
 import pytest
 from hypothesis import given, strategies as st
-from monpaquet.coords import bed_to_gff, gff_to_bed
+from mypkg.coords import bed_to_gff, gff_to_bed
 
-def test_bed_debut_chromosome_devient_base1():
-    # BED chr1 0 10 = 10 premières bases ; en GFF : start=1, end=10
+def test_bed_chromosome_start_becomes_1_based():
+    # BED chr1 0 10 = first 10 bases; in GFF: start=1, end=10
     assert bed_to_gff(("chr1", 0, 10)) == ("chr1", 1, 10)
 
 @given(start=st.integers(0, 10**9), length=st.integers(1, 10**6))
-def test_aller_retour_bed_gff(start, length):
+def test_bed_gff_round_trip(start, length):
     iv = ("chr1", start, start + length)
     assert gff_to_bed(bed_to_gff(iv)) == iv
 
-def test_intervalle_vide_refuse():
-    with pytest.raises(ValueError, match="vide"):
+def test_empty_interval_rejected():
+    with pytest.raises(ValueError, match="empty"):
         bed_to_gff(("chr1", 5, 5))
 ```
 
 ```r
 # tests/testthat/test-normalisation.R
-test_that("la normalisation conserve les échantillons et leur ordre", {
+test_that("normalisation keeps samples and their order", {
   counts <- matrix(c(10, 0, 5, 20, 3, 7), nrow = 3,
                    dimnames = list(paste0("g", 1:3), c("s1", "s2")))
   res <- normalise_counts(counts)
@@ -68,10 +69,10 @@ test_that("la normalisation conserve les échantillons et leur ordre", {
 ```groovy
 // tests/main.nf.test
 nextflow_pipeline {
-    name "Pipeline complet sur le jeu minuscule"
+    name "Full pipeline on the tiny dataset"
     script "../main.nf"
     profile "test"
-    test("produit une matrice avec les 4 échantillons") {
+    test("produces a matrix with the 4 samples") {
         when { params { outdir = "$outputDir" } }
         then {
             assert workflow.success
@@ -82,10 +83,10 @@ nextflow_pipeline {
 }
 ```
 
-## Interdits
+## Forbidden
 
-- Tester l'implémentation (appels internes, mocks de la science) plutôt que le comportement.
-- Assertions molles : `assert result is not None`, `expect_true(nrow(x) > 0)` seules.
-- Tolérances numériques choisies pour faire passer : les justifier (précision flottante, variabilité d'un algorithme stochastique avec graine fixée).
-- Marquer un test `skip`/`xfail` pour avancer : seulement avec accord explicite et raison écrite.
-- Modifier ou supprimer un test validé pour faire passer le code (bloqué ou détecté par la porte de phase 3).
+- Testing the implementation (internal calls, mocking the science) instead of the behaviour.
+- Weak assertions alone: `assert result is not None`, `expect_true(nrow(x) > 0)`.
+- Numeric tolerances chosen to make a test pass: justify them (floating point precision, variability of a stochastic algorithm with a fixed seed).
+- Marking a test `skip`/`xfail` to move on: only with explicit consent and a written reason.
+- Modifying or deleting an approved test to make the code pass (blocked, or detected by the phase 3 gate).

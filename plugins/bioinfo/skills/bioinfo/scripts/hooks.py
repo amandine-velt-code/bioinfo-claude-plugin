@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Hooks Claude Code du mode bioinfo.
+"""Claude Code hooks for bioinfo mode.
 
-Usage (depuis hooks/hooks.json) :
+Usage (from hooks/hooks.json):
     hooks.py pre-write | pre-bash | prompt | stop | session
 
-Lit l'événement JSON sur stdin. Code de sortie 2 = action bloquée, le message
-sur stderr est renvoyé à Claude. Hors d'un projet en mode bioinfo, ne fait rien.
-Les garde-fous protègent contre la dérive de l'agent, pas contre un acte
-délibéré : l'utilisatrice garde toujours la main (pause, dérogation).
+Reads the hook event as JSON on stdin. Exit code 2 = action blocked, and the
+stderr message is sent back to Claude. Outside a project in bioinfo mode, does
+nothing. The guardrails protect against agent drift, not against deliberate
+circumvention: the user always keeps control (pause, override).
 """
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bioinfo_state as bs  # noqa: E402
 
-ALLOWED_STATE_SUBCMDS = {"status", "test", "check", "advance", "init", "new", "help"}
+ALLOWED_STATE_SUBCMDS = {"status", "setup", "test", "check", "advance", "report", "init", "new", "help"}
 READ_ONLY_CMDS = {"cat", "less", "head", "tail", "jq", "grep", "wc", "ls", "diff", "git"}
 
 
 def block(message: str) -> None:
-    sys.stderr.write(f"[bioinfo] BLOQUÉ — {message}\n")
+    sys.stderr.write(f"[bioinfo] BLOCKED — {message}\n")
     sys.exit(2)
 
 
@@ -50,31 +50,31 @@ def resolve(root: Path, event: Dict[str, Any], raw: str) -> Path:
 
 # --------------------------------------------------------------------------
 def check_target(root: Path, state: Dict[str, Any], path: Path, via: str) -> None:
-    """Bloque l'écriture de `path` si la phase ne l'autorise pas."""
+    """Block writing `path` if the current phase does not allow it."""
     kind = bs.classify(root, path)
     phase = int(state.get("phase", 0))
     rel = path.relative_to(root) if str(path).startswith(str(root)) else path
     if kind == "state":
-        block(f"`{rel}` est géré uniquement par le script d'état ; ne pas le modifier "
-              f"({via}). Les validations viennent de l'utilisatrice.")
+        block(f"`{rel}` is managed only by the state script; do not modify it ({via}). "
+              "Approvals come from the user.")
     if state.get("paused"):
         return
     if kind == "config" and phase != 0:
-        block("`.bioinfo/config.json` (commandes de test/lint/types) n'est modifiable "
-              "qu'en phase 0. Affaiblir les vérifications en cours de route est interdit ; "
-              "demander à l'utilisatrice si un changement est vraiment nécessaire.")
+        block("`.bioinfo/config.json` (test/lint/type commands) can only be edited in phase 0. "
+              "Weakening checks mid-task is forbidden; ask the user if a change is really "
+              f"needed. To fix missing tools, run `{bs.script_cmd()} setup` instead.")
     if kind == "source" and phase < 3:
-        block(f"phase {phase} ({bs.PHASES[phase]}) : écrire du code source (`{rel}`) est "
-              "interdit avant que les tests aient été écrits, vus en échec (RED) et validés. "
-              f"Lancer `{bs.script_cmd()} status` pour voir la prochaine étape.")
+        block(f"phase {phase} ({bs.PHASES[phase]}): writing source code (`{rel}`) is forbidden "
+              "until tests have been written, seen failing (RED) and approved. "
+              f"Run `{bs.script_cmd()} status` to see the next step.")
     if kind == "test" and phase < 2:
-        block(f"phase {phase} ({bs.PHASES[phase]}) : les tests s'écrivent en phase 2, "
-              "après validation de SPEC.md et PLAN.md.")
+        block(f"phase {phase} ({bs.PHASES[phase]}): tests are written in phase 2, after "
+              "SPEC.md and PLAN.md are approved.")
     if kind == "bioinfo_doc" and path.name in {"SPEC.md", "PLAN.md"}:
         doc_phase = 0 if path.name == "SPEC.md" else 1
         if phase > doc_phase:
-            bs.journal(root, f"{path.name} modifié en phase {phase} (après sa validation) — "
-                       "à signaler à l'utilisatrice et à faire revalider.")
+            bs.journal(root, f"{path.name} modified in phase {phase} (after its approval) — "
+                       "tell the user and get it approved again.")
 
 
 def pre_write(event: Dict[str, Any]) -> None:
@@ -86,7 +86,7 @@ def pre_write(event: Dict[str, Any]) -> None:
     if not raw:
         return
     state = bs.load_state(root)
-    check_target(root, state, resolve(root, event, raw), event.get("tool_name", "écriture"))
+    check_target(root, state, resolve(root, event, raw), event.get("tool_name", "write"))
 
 
 # --------------------------------------------------------------------------
@@ -109,7 +109,8 @@ def shell_targets(cmd: str) -> List[str]:
         if toks[0] == "touch":
             targets += [t for t in toks[1:] if not t.startswith("-")]
         if SED_I_RE.search(segment):
-            targets += [t for t in toks[1:] if "." in t and not t.startswith(("-", "s/", "'", '"'))][-1:]
+            targets += [t for t in toks[1:]
+                        if "." in t and not t.startswith(("-", "s/", "'", '"'))][-1:]
     return [t for t in targets if t not in {"/dev/null", "/dev/stderr", "/dev/stdout"}]
 
 
@@ -119,7 +120,7 @@ def is_state_script_call(cmd: str) -> bool:
     if not m or m.group(1) not in ALLOWED_STATE_SUBCMDS:
         return False
     rest = cmd[m.end():]
-    # arguments simples seulement (description de tâche entre guillemets) : pas de chaînage
+    # simple arguments only (quoted task description): no chaining
     return bool(re.fullmatch(r"""(\s+("[^"`$]*"|'[^']*'|[^\s;&|`$<>'"]+))*\s*""", rest))
 
 
@@ -131,36 +132,36 @@ def pre_bash(event: Dict[str, Any]) -> None:
     state = bs.load_state(root)
     phase = int(state.get("phase", 0))
 
-    # 1. Le script d'état ne s'appelle que par ses sous-commandes publiques.
+    # 1. The state script is only called through its public subcommands.
     if "bioinfo_state" in cmd and not is_state_script_call(cmd):
-        block("appeler le script d'état uniquement sous la forme "
-              f"`{bs.script_cmd()} <status|test|check|advance|init|new>`, sans le "
-              "combiner à d'autres commandes ni l'importer.")
+        block("call the state script only as "
+              f"`{bs.script_cmd()} <status|setup|test|check|advance|report|init|new>`, without "
+              "chaining it with other commands or importing it.")
     if re.search(r"record_user_event|\"approvals\"|approvals\[", cmd):
-        block("les validations ne peuvent venir que de l'utilisatrice.")
+        block("approvals can only come from the user.")
 
-    # 2. Fichiers d'état protégés (lecture seule autorisée).
+    # 2. Protected state files (read-only access allowed).
     protected = re.search(r"\.bioinfo/(state\.json|state\.tmp|journal\.md|history)", cmd)
     if protected and not is_state_script_call(cmd):
         first = cmd.strip().split()[0] if cmd.strip() else ""
         writes = shell_targets(cmd) or SED_I_RE.search(cmd) or re.search(
             r"\b(rm|mv|cp|python3?|perl|ruby|node|truncate|dd)\b", cmd)
         if first not in READ_ONLY_CMDS or writes:
-            block("les fichiers d'état de `.bioinfo/` sont en lecture seule pour Claude.")
+            block("the state files in `.bioinfo/` are read-only for Claude.")
 
-    # 3. Jamais de contournement des hooks git.
-    if re.search(r"--no-verify\b", cmd) or re.search(r"\bgit\s+commit\b[^;&|]*\s-[a-zA-Z]*n", cmd):
-        block("`--no-verify` / `git commit -n` est interdit : les vérifications pre-commit "
-              "doivent toujours tourner.")
+    # 3. Never bypass git hooks.
+    if re.search(r"--no-verify\b", cmd) or re.search(
+            r"\bgit\s+commit\b[^;&|]*\s-[a-zA-Z]*n", cmd):
+        block("`--no-verify` / `git commit -n` is forbidden: pre-commit checks must always run.")
 
     if state.get("paused"):
         return
 
-    # 4. Écritures shell vers du code selon la phase.
+    # 4. Shell writes to code, depending on the phase.
     for raw in shell_targets(cmd):
-        check_target(root, state, resolve(root, event, raw), "commande shell")
+        check_target(root, state, resolve(root, event, raw), "shell command")
 
-    # 5. Suppression de tests après leur validation.
+    # 5. Deleting approved tests.
     if phase >= 3 and re.search(r"\b(rm|git\s+rm)\b", cmd):
         try:
             toks = shlex.split(cmd)
@@ -169,25 +170,26 @@ def pre_bash(event: Dict[str, Any]) -> None:
         for t in toks:
             p = resolve(root, event, t)
             if p.exists() and bs.classify(root, p) == "test":
-                block(f"supprimer un test validé (`{t}`) est interdit. Expliquer à "
-                      "l'utilisatrice pourquoi il serait faux ; c'est à elle de décider.")
+                block(f"deleting an approved test (`{t}`) is forbidden. Explain to the user "
+                      "why it would be wrong; the decision is theirs.")
 
-    # 6. Commit : les vérifications doivent être vertes et à jour.
+    # 6. Commit: checks must be green and up to date.
     if re.search(r"\bgit\s+commit\b", cmd) and phase >= 3:
         info = bs.scan(root)
         code_mtime = max(info["tests_mtime"], info["sources_mtime"])
         key, label = ("last_test", "test") if phase == 3 else ("last_check", "check")
         run = state.get(key)
         if not run or run.get("exit") != 0 or not bs.run_fresh(run, code_mtime):
-            block(f"commit refusé : `{label}` doit être vert et postérieur à la dernière "
-                  f"modification du code. Lancer `{bs.script_cmd()} {label}` d'abord.")
+            block(f"commit refused: `{label}` must be green and more recent than the last "
+                  f"code change. Run `{bs.script_cmd()} {label}` first.")
 
 
 # --------------------------------------------------------------------------
-APPROVE_RE = re.compile(r"^\s*valid[ée]e?s?\b", re.IGNORECASE)
-DEROG_RE = re.compile(r"^\s*d[ée]rogation\s*:\s*(.+)", re.IGNORECASE | re.DOTALL)
+# English keywords; French aliases kept for convenience.
+APPROVE_RE = re.compile(r"^\s*(approved?|valid[ée]e?s?)\b", re.IGNORECASE)
+OVERRIDE_RE = re.compile(r"^\s*(override|d[ée]rogation)\s*:\s*(.+)", re.IGNORECASE | re.DOTALL)
 PAUSE_RE = re.compile(r"^\s*bioinfo\s+pause\b", re.IGNORECASE)
-RESUME_RE = re.compile(r"^\s*bioinfo\s+reprise\b", re.IGNORECASE)
+RESUME_RE = re.compile(r"^\s*bioinfo\s+(resume|reprise)\b", re.IGNORECASE)
 
 
 def prompt(event: Dict[str, Any]) -> None:
@@ -198,9 +200,9 @@ def prompt(event: Dict[str, Any]) -> None:
     msg = None
     if APPROVE_RE.match(text):
         msg = bs.record_user_event(root, "approve")
-    elif DEROG_RE.match(text):
-        reason = DEROG_RE.match(text).group(1).strip().splitlines()[0][:300]
-        msg = bs.record_user_event(root, "derogation", reason)
+    elif OVERRIDE_RE.match(text):
+        reason = OVERRIDE_RE.match(text).group(2).strip().splitlines()[0][:300]
+        msg = bs.record_user_event(root, "override", reason)
     elif PAUSE_RE.match(text):
         msg = bs.record_user_event(root, "pause")
     elif RESUME_RE.match(text):
@@ -209,14 +211,14 @@ def prompt(event: Dict[str, Any]) -> None:
     if msg:
         out.append(f"[bioinfo] {msg}")
     out.append(bs.status_text(root, short=True))
-    out.append("Suivre le skill `bioinfo` (coordinateur) pour cette phase.")
+    out.append("Follow the `bioinfo` skill (coordinator) for this phase.")
     print("\n".join(out))
 
 
 # --------------------------------------------------------------------------
 def stop(event: Dict[str, Any]) -> None:
     if event.get("stop_hook_active"):
-        return  # évite les boucles : un seul rappel par tour
+        return  # avoid loops: one reminder per turn
     root = context(event)
     if root is None:
         return
@@ -226,16 +228,16 @@ def stop(event: Dict[str, Any]) -> None:
     phase = int(state.get("phase", 0))
     info = bs.scan(root)
     code_mtime = max(info["tests_mtime"], info["sources_mtime"])
-    if phase == 2 and state.get("red_run") and not bs.run_fresh(state["red_run"], info["tests_mtime"]):
-        block("des tests ont changé depuis le dernier RED. Lancer "
-              f"`{bs.script_cmd()} test` et vérifier qu'ils échouent pour la bonne raison "
-              "avant de rendre la main.")
+    if phase == 2 and state.get("red_run") and not bs.run_fresh(
+            state["red_run"], info["tests_mtime"]):
+        block(f"tests changed since the last RED run. Run `{bs.script_cmd()} test` and check "
+              "they fail for the right reason before handing back to the user.")
     if phase >= 3:
         last = state.get("last_test")
         if code_mtime and (not last or not bs.run_fresh(last, code_mtime)):
-            block("du code a été modifié sans relancer les tests. Lancer "
-                  f"`{bs.script_cmd()} test` et rapporter le résultat réel avant de "
-                  "rendre la main. Ne jamais annoncer « ça marche » sans cette preuve.")
+            block(f"code was modified without re-running the tests. Run `{bs.script_cmd()} "
+                  "test` and report the actual result before handing back. Never claim "
+                  "“it works” without this evidence.")
 
 
 def session(event: Dict[str, Any]) -> None:
@@ -243,29 +245,24 @@ def session(event: Dict[str, Any]) -> None:
     if root is None:
         return
     print(bs.status_text(root))
-    print("Le mode bioinfo est actif dans ce projet : charger le skill `bioinfo` "
-          "(coordinateur) avant toute action et respecter la phase courante.")
+    print("Bioinfo mode is active in this project: load the `bioinfo` skill (coordinator) "
+          "before any action and respect the current phase.")
 
 
 def main() -> int:
     if len(sys.argv) < 2:
         return 0
     event = read_event()
-    handler = {
-        "pre-write": pre_write,
-        "pre-bash": pre_bash,
-        "prompt": prompt,
-        "stop": stop,
-        "session": session,
-    }.get(sys.argv[1])
+    handler = {"pre-write": pre_write, "pre-bash": pre_bash, "prompt": prompt,
+               "stop": stop, "session": session}.get(sys.argv[1])
     if handler is None:
         return 0
     try:
         handler(event)
     except SystemExit:
         raise
-    except Exception as exc:  # un hook ne doit jamais casser la session
-        sys.stderr.write(f"[bioinfo] erreur interne du hook ({exc!r}) — action non bloquée.\n")
+    except Exception as exc:  # a hook must never break the session
+        sys.stderr.write(f"[bioinfo] internal hook error ({exc!r}) — action not blocked.\n")
         return 0
     return 0
 

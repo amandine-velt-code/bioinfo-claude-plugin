@@ -1,7 +1,7 @@
 {
   "name": "bioinfo",
-  "version": "0.1.1",
-  "description": "Mode bioinfo rigoureux pour Claude Code : phases à portes bloquantes, tests d'abord, contrats de données, pièges bioinfo, revue scientifique et reproductibilité.",
+  "version": "0.3.0",
+  "description": "Rigorous bioinformatics mode for Claude Code: gated phases, tests first, enforced developer docs and decision log, HTML analysis report, bioinformatics pitfalls, scientific review, reproducibility and uv-based setup.",
   "author": {
     "name": "Amandine Velt",
     "url": "https://github.com/amandine-velt-code"
@@ -9,11 +9,14 @@
   "license": "MIT",
   "keywords": [
     "bioinformatics",
-    "tdd",
+    "genomics",
+    "transcriptomics",
     "rna-seq",
     "nextflow",
+    "tdd",
+    "testing",
     "reproducibility",
-    "testing"
+    "uv"
   ],
   "homepage": "https://github.com/amandine-velt-code/bioinfo-claude-plugin",
   "repository": "https://github.com/amandine-velt-code/bioinfo-claude-plugin"
