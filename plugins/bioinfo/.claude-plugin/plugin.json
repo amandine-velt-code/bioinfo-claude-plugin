@@ -2,7 +2,19 @@
   "name": "bioinfo",
   "version": "0.1.0",
   "description": "Mode bioinfo rigoureux pour Claude Code : phases à portes bloquantes, tests d'abord, contrats de données, pièges bioinfo, revue scientifique et reproductibilité.",
-  "author": { "name": "Amandine (INRAE UMR SVQV)" },
+  "author": {
+    "name": "Amandine Velt",
+    "url": "https://github.com/amandine-velt-code"
+  },
   "license": "MIT",
-  "keywords": ["bioinformatics", "tdd", "rna-seq", "nextflow", "reproducibility", "testing"]
+  "keywords": [
+    "bioinformatics",
+    "tdd",
+    "rna-seq",
+    "nextflow",
+    "reproducibility",
+    "testing"
+  ],
+  "homepage": "https://github.com/amandine-velt-code/bioinfo-marketplace",
+  "repository": "https://github.com/amandine-velt-code/bioinfo-marketplace"
 }

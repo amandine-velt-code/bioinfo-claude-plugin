@@ -1,6 +1,9 @@
 {
   "name": "bioinfo-inrae",
-  "owner": { "name": "Amandine (INRAE UMR SVQV)" },
+  "owner": {
+    "name": "Amandine Velt",
+    "url": "https://github.com/amandine-velt-code"
+  },
   "metadata": {
     "description": "Plugins Claude Code pour une bioinformatique rigoureuse : spécification, tests d'abord, vérification, revue scientifique, reproductibilité.",
     "version": "0.1.0"
