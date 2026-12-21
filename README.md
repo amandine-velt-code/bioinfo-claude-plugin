@@ -24,7 +24,7 @@ Un plugin [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) qu
 Dans Claude Code :
 
 ```
-/plugin marketplace add amandine-velt-code/bioinfo-marketplace
+/plugin marketplace add amandine-velt-code/bioinfo-claude-plugin
 /plugin install bioinfo@bioinfo-inrae
 ```
 
