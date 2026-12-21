@@ -1,0 +1,19 @@
+# Development environment of the plugin repository only.
+# The plugin itself (plugins/bioinfo/) has no dependency: standard library, Python >= 3.9.
+[project]
+name = "bioinfo-claude-plugin-dev"
+version = "0.4.0"
+description = "Test suite of the bioinfo Claude Code plugin (not distributed)."
+requires-python = ">=3.9"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-xdist>=3"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["windows_only: behaviour that only exists on native Windows"]
