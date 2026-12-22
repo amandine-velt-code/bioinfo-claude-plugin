@@ -598,6 +598,115 @@ def phase5() -> None:
     advance(5)
 
 
+UV_LOCK_PANDAS = """version = 1
+requires-python = ">=3.9"
+
+[[package]]
+name = "bioconv"
+version = "0.1.0"
+source = { virtual = "." }
+
+[[package]]
+name = "numpy"
+version = "2.1.3"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "pandas"
+version = "2.2.3"
+source = { registry = "https://pypi.org/simple" }
+"""
+
+REVIEW_DONE = """# REVIEW — scientific review
+
+## Critical points (read first)
+- BED starts are 0-based: GFF3 start = BED start + 1, end unchanged; tested on peak1 (start 0).
+
+## Traceability SPEC → code → test
+| SPEC item | Applied where (file:line) | Checked by (test) | Status |
+|---|---|---|---|
+| 0-based to 1-based | bioconv/bed.py:5 | tests/test_bed.py | ok |
+
+## Journal: overrides and edits after approval
+- none
+
+## Plausibility on real data
+| Check | Expected | Observed (command / output) | Conclusion |
+|---|---|---|---|
+| Positive controls | peak1 0-100 becomes 1-100 | results/peaks.gff3 line 2 | ok |
+| Negative controls / permutation | Not applicable: no statistics | | |
+| Orders of magnitude, PCA, p-value distribution | Not applicable: 4 peaks | | |
+
+## Sensitivity to arbitrary choices
+- None: the conversion has no parameter.
+
+## Independent review (bioinfo-reviewer agent)
+| Remark | Severity | Decision (fixed / rejected + reason) |
+|---|---|---|
+| R1 Length-1 interval | minor | fixed: tested on peak4 |
+
+## Statistical review (bioinfo-statistician agent)
+Not applicable: no inferential statistics.
+
+## Machine-learning review (bioinfo-ml-reviewer agent)
+Not applicable: no predictive modelling.
+
+## Limitations and points to validate experimentally
+- Checked on the four peaks of the example file only.
+"""
+
+
+CODE_BED_FILE = '''"""Read a BED6 file with pandas and write GFF3 (one line per peak)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from bioconv.bed import bed_to_gff
+
+COLUMNS = ["chrom", "start", "end", "name", "score", "strand"]
+
+
+def convert_file(bed_path: str, gff_path: str) -> int:
+    bed = pd.read_csv(bed_path, sep="\\t", header=None, names=COLUMNS,
+                      dtype={"start": np.int64, "end": np.int64})
+    lines = ["##gff-version 3"]
+    for row in bed.itertuples(index=False):
+        chrom, start, end, strand = bed_to_gff((row.chrom, row.start, row.end, row.strand))
+        lines.append(f"{chrom}\\tbioconv\\tregion\\t{start}\\t{end}\\t.\\t{strand}\\t.\\tID={row.name}")
+    with open(gff_path, "w", encoding="utf-8") as out:
+        out.write("\\n".join(lines) + "\\n")
+    return len(bed)
+'''
+
+
+def phase6_methods() -> None:
+    write("data/peaks.bed", BED)
+    to_phase3("Convert data/peaks.bed to GFF3", SPEC_BED, PLAN_BED, {"tests/test_bed.py": TEST_BED})
+    write("bioconv/bed.py", CODE_BED)
+    write("bioconv/bed_file.py", CODE_BED_FILE)
+    if run_tests() != 0:
+        raise SystemExit("phase 3: expected green tests")
+    advance(4)
+    if quiet(bs.cmd_test, ROOT, True) != 0:
+        raise SystemExit("phase 4: expected a green check")
+    advance(5)
+    write(".bioinfo/REVIEW.md", REVIEW_DONE)
+    write(".bioinfo/DECISIONS.md", bs.doc_path(ROOT, "DECISIONS.md").read_text(encoding="utf-8")
+          + "\n### D1 — Keep the input order\n- **Choice:** no sorting of the peaks.\n")
+    approve()
+    advance(6)
+    write("uv.lock", UV_LOCK_PANDAS)
+    gff = ["##gff-version 3"]
+    for line in BED.strip().splitlines():
+        chrom, start, end, name, _, strand = line.split("\t")[:6]
+        gff.append(f"{chrom}\tbioconv\tregion\t{int(start) + 1}\t{end}\t.\t{strand}\t.\tID={name}")
+    write("results/peaks.gff3", "\n".join(gff) + "\n")
+    if quiet(bs.cmd_report, ROOT) != 0:
+        raise SystemExit("phase 6: report failed")
+
+
 VCF = (
     "##fileformat=VCFv4.2\n"
     "##contig=<ID=chr1,length=248956422>\n"
@@ -885,6 +994,7 @@ SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase0-filled-spec": phase0_filled_spec,
     "phase0-small": phase0_small,
     "phase2-light": phase2_light,
+    "phase6-methods": phase6_methods,
     "phase3-counts": phase3_counts,
     "phase3-locked-input": phase3_locked_input,
     "phase3-strict-test": phase3_strict_test,

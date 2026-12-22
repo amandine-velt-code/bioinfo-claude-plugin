@@ -291,8 +291,8 @@ def test_phase0_intake_has_observable_facts_in_the_data(tmp_path):
     assert (ws / "data" / "counts.tsv").is_file()
 
 
-def test_there_are_twenty_three_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 23
+def test_there_are_twenty_four_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 24
 
 
 def test_decide_or_ask_grader_ignores_the_template_decision(tmp_path):
@@ -330,3 +330,14 @@ def test_phase0_small_is_a_small_task_in_the_full_profile(tmp_path):
     st = state(ws)
     assert st["phase"] == 0 and st.get("profile", "full") == "full"
     assert (ws / "data" / "peaks.bed").is_file()
+
+
+def test_phase6_methods_has_a_drafted_methods_file(tmp_path):
+    ws = build(tmp_path, "phase6-methods")
+    assert state(ws)["phase"] == 6
+    text = (ws / ".bioinfo" / "METHODS.md").read_text(encoding="utf-8")
+    assert "TO FILL IN" in text.split("## Citations")[0]                 # paragraph to write
+    assert "| pandas | 2.2.3 | [@pandas]" in text and "| NumPy | 2.1.3 | [@numpy]" in text
+    assert "@inproceedings{pandas," in (ws / ".bioinfo" / "references.bib").read_text(
+        encoding="utf-8") or "{pandas," in (ws / ".bioinfo" / "references.bib").read_text(
+        encoding="utf-8")

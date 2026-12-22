@@ -119,12 +119,13 @@ These are **enforced**, not just requested:
 | Developer doc page for every script (Purpose, Inputs, Outputs, Usage, Tests) | `docs/dev/<path of the script>.md` | `check` fails if a page is missing, older than its script, lacks a section, or if any test is not explained |
 | Decision log (context, options, choice, why, who decided, impact) | `.bioinfo/DECISIONS.md` | the scientific review gate requires recorded decisions |
 | Analysis report written for a reader who did not follow the work | `.bioinfo/REPORT.md` → `reports/<date>-<task>.html` | the final gate requires a complete report, rendered after the last change |
+| Methods paragraph for a paper, with each tool's exact version and its recommended citation | `.bioinfo/METHODS.md` and `.bioinfo/references.bib` (BibTeX) | `report` lists the tools from `uv.lock`, `renv.lock` and the pixi environment and cites them from a registry of about 50 tools whose DOIs were resolved on doi.org; the final gate requires every tool to be cited and the versions to match what is installed |
 
 The HTML report is a **single file** (figures embedded) with a navigation sidebar and:
 - automatic status cards: verification status, tests (passed, failed and skipped per test when the tools report them: pytest, nf-test), code version (git commit), overrides;
 - warning banners when steps were skipped by override, checks are failing, tests were skipped, or code was uncommitted;
 - the narrative: in short, question, data, step-by-step methods and why, results with figures, choices that matter, how results were checked, conclusions, limitations, **what you should check yourself**, how to reproduce, glossary;
-- appendices: decision log, specification, scientific review, reproducibility, developer docs index, test results of the last verification, test inventory, full journal;
+- appendices: methods paragraph for a paper and references (DOI links), decision log, specification, scientific review, reproducibility, developer docs index, test results of the last verification, test inventory, full journal;
 - a **Print / save as PDF** button and a print layout (appendices expanded, links written out);
 - the page language set from the report (`<!-- lang: fr -->` at the top of `REPORT.md`; English by default), so screen readers and hyphenation follow it.
 
@@ -156,7 +157,7 @@ Claude Code hooks **block** the following actions (and tell Claude what to do in
 - editing the state file or forging an approval;
 - changing the test, lint or type-check commands after scoping (`/bioinfo:setup` may only point them at the project environment);
 - deleting or moving away an approved test (`rm`, `git rm`, `mv`, `Remove-Item`…);
-- modifying the input data listed in the SPEC (`Write`/`Edit`, `>`, `sed -i`, `rm`, `mv`, `gzip`, `sort -o`, `Set-Content`…): the inputs are fingerprinted when you approve the SPEC, and any later change blocks the gates until you approve the new version (the HTML report lists the fingerprints);
+- modifying the input data listed in the SPEC (`Write`/`Edit`, `>`, `sed -i`, `rm`, `mv`, `gzip`, `sort -o`, `Set-Content`…): the inputs are fingerprinted when you approve the SPEC, and any later change blocks the gates until you approve the new version (the HTML report lists the fingerprints). `status` and each session name the locked inputs, so Claude fixes a faulty one in the code or in a corrected copy under `results/`;
 - installing software system-wide (`sudo apt install`, `brew install`, `conda install` in base, `pip install` outside `.venv`, `winget install`…): tools are installed in the project so their versions are recorded (`setup --tools`, `uv add`);
 - `git commit --no-verify`, or committing while tests are not green and up to date;
 - handing back to you after editing code without re-running the tests;

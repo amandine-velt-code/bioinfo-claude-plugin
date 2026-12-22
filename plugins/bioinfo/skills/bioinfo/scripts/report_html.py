@@ -27,6 +27,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+import methods  # same folder: bioinfo_state.py puts it on sys.path
+
 # --------------------------------------------------------------------------
 # Minimal Markdown → HTML
 # --------------------------------------------------------------------------
@@ -319,7 +321,8 @@ def _first_paragraph_after(text: str, heading: str) -> str:
 def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
                  tests: List[Path], test_names: Callable[[Path], List[str]],
                  out_path: Path, check_current: bool = False,
-                 input_changes: Optional[List[str]] = None) -> Path:
+                 input_changes: Optional[List[str]] = None,
+                 tools: Optional[List[Dict[str, Any]]] = None) -> Path:
     bdir = root / ".bioinfo"
     img = _embedder(root, bdir, root)
     toc: List[tuple] = []
@@ -332,7 +335,7 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
     commit = (_git(root, "rev-parse", "--short", "HEAD") or "no commit yet") if in_repo \
         else "not a git repository"
     ignored = (".bioinfo/state.json", ".bioinfo/state.tmp", ".bioinfo/journal.md",
-               ".bioinfo/junit/", "reports/")
+               ".bioinfo/junit/", "reports/", ".bioinfo/METHODS.md", ".bioinfo/references.bib")
     changed = [ln[3:].strip('"') for ln in _git(root, "status", "--porcelain").splitlines()]
     dirty = in_repo and any(not c.startswith(ignored) for c in changed if c)
     last_check = state.get("last_check") or {}
@@ -385,6 +388,15 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
 
     # Appendices
     appendices = []
+    methods_md = _read(bdir / "METHODS.md")
+    if methods_md.strip() and "TO FILL IN" not in methods_md.split("## Citations")[0]:
+        appendices.append(("Methods (for a paper)", markdown_to_html(_drop_h1(methods_md), img,
+                                                                      shift=1)))
+    refs = methods.references_html(tools or [], html.escape)
+    if refs:
+        appendices.append(("References", "<p>Recommended citation of each tool, from the "
+                           "plugin's registry (DOIs resolved on doi.org); BibTeX in "
+                           "<code>.bioinfo/references.bib</code>.</p>" + refs))
     for title, name in (("Decision log", "DECISIONS.md"), ("Specification", "SPEC.md"),
                         ("Scientific review", "REVIEW.md"), ("Reproducibility", "REPRO.md")):
         text = _read(bdir / name)

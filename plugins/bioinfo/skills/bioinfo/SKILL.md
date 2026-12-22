@@ -32,7 +32,7 @@ In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausib
 | 3 Code | Minimal code until green, one plan step at a time; after each green step, its page in `docs/dev/` | domain skills (below), `bioinfo-docs` | `STATE test` green and fresh; tests changed after approval → new "approved" |
 | 4 Verification | Tests + lint + types + **documentation coverage**; run on real data | `bioinfo-data-contracts`, `bioinfo-docs` | `STATE check` green and fresh (fails if a script has no up-to-date doc page or a test is not explained) |
 | 5 Scientific review | `.bioinfo/REVIEW.md`: assumption audit, positive controls, limits, independent reviews by the agents; DECISIONS.md complete | `bioinfo-scientific-review`, `bioinfo-pitfalls` | REVIEW + "approved" + ≥1 recorded decision + a completed review, a section and a decision per remark for each reviewer the SPEC requires (statistician, machine learning) |
-| 6 Reproducibility and report | Pinned environment, provenance, `.bioinfo/REPRO.md`, `.bioinfo/REPORT.md` rendered with `STATE report` | `bioinfo-repro`, `bioinfo-report` | REPRO + REPORT complete, HTML report fresh, `STATE check` green |
+| 6 Reproducibility and report | Pinned environment, provenance, `.bioinfo/REPRO.md`, `.bioinfo/REPORT.md` and the Methods paragraph of `.bioinfo/METHODS.md`, rendered with `STATE report` | `bioinfo-repro`, `bioinfo-report` | REPRO + REPORT complete, METHODS cites every tool with its installed version, HTML report fresh, `STATE check` green |
 
 **Light profile** (user types `bioinfo light` in phase 0; status shows `Profile: light`): short SPEC, no PLAN (0 → 2), phase 5 without user approval but with a recorded `bioinfo-reviewer` review, phase 6 with REPRO only. Tests first, `check`, input lock unchanged.
 

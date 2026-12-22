@@ -151,3 +151,14 @@ def test_the_report_lists_the_locked_inputs(project: Project):
     html = next((project.root / "reports").glob("*.html")).read_text(encoding="utf-8")
     assert "Input data" in html and "data/counts.tsv" in html
     assert locked(project)["data/counts.tsv"]["fp"].split(":")[-1] in html
+
+
+def test_the_status_names_the_locked_inputs_before_any_attempt(project: Project):
+    """Claude learns which files are read-only from the context, not from a blocked edit."""
+    data(project)
+    with_inputs(project, "data/counts.tsv", "data/fastq/")
+    project.approve()
+    out = project.run_state("status").out
+    line = next(ln for ln in out.splitlines() if ln.startswith("Locked inputs"))
+    assert "data/counts.tsv" in line and "data/fastq/" in line, line
+    assert "corrected copy" in line, line

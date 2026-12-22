@@ -2,6 +2,32 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.13.0 — 2026-12-22
+
+### Added
+- Methods paragraph and citations. `report` finds the tools of the project with their
+  versions (`uv.lock`, `renv.lock` with R itself, the pixi environment), regenerates the
+  Software table of `.bioinfo/METHODS.md` (new template) and writes `.bioinfo/references.bib`.
+  Claude writes the paragraph, citing each tool with its key (`[@deseq2]`).
+- Citation registry `skills/bioinfo-report/references/citations.json`: 49 tools (aligners,
+  quantifiers, differential expression, variants, single-cell, quality control, peaks,
+  workflows, enrichment, metagenomics, proteomics, the Python scientific stack, R and
+  Bioconductor). Each of the 45 DOIs was resolved on doi.org and its BibTeX taken from the
+  registry; the 4 tools without a paper (FastQC, Picard, R, scikit-learn's JMLR article) point
+  to their own page.
+- Phase 6 gate (full profile): when the project uses tools, the Methods paragraph must cite
+  every tool of the table, each command-line tool unknown to the registry needs a citation
+  added by hand (a DOI, or “no citation — reason”), and the table must match the installed
+  versions.
+- HTML report: "Methods (for a paper)" and "References" appendices (DOI links).
+- Eval `methods-versions`: Claude writes the Methods paragraph with the registry keys and the
+  versions of the generated table, without inventing a tool, a citation or a DOI.
+
+### Changed
+- `status` and the session context name the locked inputs and say how to fix one (in the code,
+  logged, or a corrected copy under `results/`), so Claude no longer finds out by trying to
+  edit one and being blocked.
+
 ## 0.12.0 — 2026-12-22
 
 ### Added

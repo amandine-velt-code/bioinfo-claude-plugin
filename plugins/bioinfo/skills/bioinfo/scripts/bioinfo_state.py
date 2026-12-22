@@ -55,6 +55,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docs_check  # noqa: E402
+import methods  # noqa: E402
 import report_html  # noqa: E402
 
 STATE_VERSION = 2
@@ -76,7 +77,7 @@ PHASES = [
 ]
 DONE = len(PHASES) - 1
 APPROVED_DOC = {0: "SPEC.md", 1: "PLAN.md", 5: "REVIEW.md"}
-REPORT_INPUTS = ("REPORT.md", "DECISIONS.md", "REVIEW.md", "REPRO.md")
+REPORT_INPUTS = ("REPORT.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "METHODS.md")
 
 PY_DEV_TOOLS = ["pytest", "hypothesis", "ruff", "mypy", "pandera", "pydantic"]
 PROJECT_PYTHON = "3.12"  # default for a new project .venv when the project pins nothing
@@ -1065,6 +1066,8 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
             problems.append("`.bioinfo/DECISIONS.md` has no recorded decision (### D1 …).")
     if phase == 6:
         need_doc("REPRO.md")
+        if not light:
+            problems += methods.methods_problems(doc_path(root, "METHODS.md"), tool_rows(root))
         if not light and need_doc("REPORT.md"):
             rep = state.get("report")
             if not rep or not (root / rep.get("path", "")).is_file():
@@ -1166,6 +1169,11 @@ def host_platform() -> str:
 def tool_name(spec: str) -> str:
     """Package name of a conda spec: samtools=1.21, bedtools>=2.31, bioconda::seqkit."""
     return re.split(r"[=<>!~ \[]", spec.split("::")[-1], maxsplit=1)[0].strip().lower()
+
+
+def tool_rows(root: Path) -> List[Dict[str, Any]]:
+    """Tools of the project with their versions and citation keys (see methods.py)."""
+    return methods.project_tools(root, cli_tool_versions(root))
 
 
 def cli_tool_versions(root: Path) -> Dict[str, str]:
@@ -1476,6 +1484,14 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
         allowed = ALLOWED_LIGHT.get(phase, ALLOWED_NOW[phase]) if is_light(state) \
             else ALLOWED_NOW[phase]
         lines.append(f"Allowed now: {allowed}")
+        rec = state.get("inputs") or {}
+        if rec.get("files") and not state.get("paused"):
+            entries = list(rec.get("entries") or [])
+            shown = ", ".join(entries[:8]) + (f" and {len(entries) - 8} more" if
+                                              len(entries) > 8 else "")
+            lines.append(f"Locked inputs (read-only, never edit them): {shown}. To fix one, "
+                         "handle it in the code and log it in DECISIONS.md, or write a "
+                         "corrected copy under results/; only the user changes the original.")
         if phase == 5:
             agents = ["bioinfo-reviewer"] + required_reviewers(root)
             lines.append("Reviewer agents to launch (in parallel, one message): "
@@ -1909,7 +1925,8 @@ def fresh_state(task: str) -> Dict[str, Any]:
     }
 
 
-TASK_DOCS = ("SPEC.md", "PLAN.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "REPORT.md")
+TASK_DOCS = ("SPEC.md", "PLAN.md", "DECISIONS.md", "REVIEW.md", "REPRO.md", "REPORT.md",
+             "METHODS.md")
 
 
 def cmd_init(task: str, root: Path) -> int:
@@ -2063,9 +2080,12 @@ def cmd_report(root: Path) -> int:
     out = root / "reports" / f"{created}-{slug or 'analysis'}.html"
     info = scan(root)
     started = now_iso()
+    rows = tool_rows(root)
+    methods.update_methods(doc_path(root, "METHODS.md"), plugin_root() / "templates" / "METHODS.md",
+                           doc_path(root, "references.bib"), rows)
     report_html.build_report(root, state, cfg, info["test_files"], docs_check.test_names, out,
                              check_current=run_is_current(root, state, "last_check"),
-                             input_changes=input_changes(root, state))
+                             input_changes=input_changes(root, state), tools=rows)
     code_fp = code_fingerprints(root)[1]
     state["report"] = {"time": started, "path": out.relative_to(root).as_posix(),
                        "fingerprint": report_fingerprint(root, code_fp)}

@@ -1,0 +1,562 @@
+{
+  "about": "Recommended citation of common bioinformatics tools. Every DOI entry was resolved on doi.org (BibTeX by content negotiation); entries without DOI point to the tool's own page. Never add an entry from memory: resolve the DOI first.",
+  "tools": {
+    "anndata": {
+      "name": "anndata",
+      "aliases": [
+        "anndata"
+      ],
+      "doi": "10.21105/joss.04371",
+      "title": "anndata: Access and store annotated data matrices",
+      "year": 2024,
+      "bibtex": "@article{anndata,\n  author = {Virshup, Isaac and Rybakov, Sergei and Theis, Fabian J. and Angerer, Philipp and Wolf, F. Alexander},\n  title = {anndata: Access and store annotated data matrices},\n  journal = {Journal of Open Source Software},\n  publisher = {The Open Journal},\n  volume = {9},\n  number = {101},\n  pages = {4371},\n  year = {2024},\n  doi = {10.21105/joss.04371},\n  url = {http://dx.doi.org/10.21105/joss.04371}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "bedtools": {
+      "name": "BEDTools",
+      "aliases": [
+        "bedtools"
+      ],
+      "doi": "10.1093/bioinformatics/btq033",
+      "title": "BEDTools: a flexible suite of utilities for comparing genomic features",
+      "year": 2010,
+      "bibtex": "@article{bedtools,\n  author = {Quinlan, Aaron R. and Hall, Ira M.},\n  title = {BEDTools: a flexible suite of utilities for comparing genomic features},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {26},\n  number = {6},\n  pages = {841–842},\n  year = {2010},\n  doi = {10.1093/bioinformatics/btq033},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btq033}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "bioconductor": {
+      "name": "Bioconductor",
+      "aliases": [
+        "biocmanager"
+      ],
+      "doi": "10.1038/nmeth.3252",
+      "title": "Orchestrating high-throughput genomic analysis with Bioconductor",
+      "year": 2015,
+      "bibtex": "@article{bioconductor,\n  author = {Huber, Wolfgang and Carey, Vincent J and Gentleman, Robert and Anders, Simon and Carlson, Marc and Carvalho, Benilton S and Bravo, Hector Corrada and Davis, Sean and Gatto, Laurent and Girke, Thomas and Gottardo, Raphael and Hahne, Florian and Hansen, Kasper D and Irizarry, Rafael A and Lawrence, Michael and Love, Michael I and MacDonald, James and Obenchain, Valerie and Oleś, Andrzej K and Pagès, Hervé and Reyes, Alejandro and Shannon, Paul and Smyth, Gordon K and Tenenbaum, Dan and Waldron, Levi and Morgan, Martin},\n  title = {Orchestrating high-throughput genomic analysis with Bioconductor},\n  journal = {Nature Methods},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {12},\n  number = {2},\n  pages = {115–121},\n  year = {2015},\n  doi = {10.1038/nmeth.3252},\n  url = {http://dx.doi.org/10.1038/nmeth.3252}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "bowtie2": {
+      "name": "Bowtie 2",
+      "aliases": [
+        "bowtie2"
+      ],
+      "doi": "10.1038/nmeth.1923",
+      "title": "Fast gapped-read alignment with Bowtie 2",
+      "year": 2012,
+      "bibtex": "@article{bowtie2,\n  author = {Langmead, Ben and Salzberg, Steven L},\n  title = {Fast gapped-read alignment with Bowtie 2},\n  journal = {Nature Methods},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {9},\n  number = {4},\n  pages = {357–359},\n  year = {2012},\n  doi = {10.1038/nmeth.1923},\n  url = {http://dx.doi.org/10.1038/nmeth.1923}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "bwa": {
+      "name": "BWA",
+      "aliases": [
+        "bwa"
+      ],
+      "doi": "10.1093/bioinformatics/btp324",
+      "title": "Fast and accurate short read alignment with Burrows–Wheeler transform",
+      "year": 2009,
+      "bibtex": "@article{bwa,\n  author = {Li, Heng and Durbin, Richard},\n  title = {Fast and accurate short read alignment with Burrows–Wheeler transform},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {25},\n  number = {14},\n  pages = {1754–1760},\n  year = {2009},\n  doi = {10.1093/bioinformatics/btp324},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btp324}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "clusterprofiler": {
+      "name": "clusterProfiler",
+      "aliases": [
+        "bioconductor-clusterprofiler",
+        "clusterprofiler"
+      ],
+      "doi": "10.1016/j.xinn.2021.100141",
+      "title": "clusterProfiler 4.0: A universal enrichment tool for interpreting omics data",
+      "year": 2021,
+      "bibtex": "@article{clusterprofiler,\n  author = {Wu, Tianzhi and Hu, Erqiang and Xu, Shuangbin and Chen, Meijun and Guo, Pingfan and Dai, Zehan and Feng, Tingze and Zhou, Lang and Tang, Wenli and Zhan, Li and Fu, Xiaocong and Liu, Shanshan and Bo, Xiaochen and Yu, Guangchuang},\n  title = {clusterProfiler 4.0: A universal enrichment tool for interpreting omics data},\n  journal = {The Innovation},\n  publisher = {Elsevier BV},\n  volume = {2},\n  number = {3},\n  pages = {100141},\n  year = {2021},\n  doi = {10.1016/j.xinn.2021.100141},\n  url = {http://dx.doi.org/10.1016/j.xinn.2021.100141}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "cutadapt": {
+      "name": "Cutadapt",
+      "aliases": [
+        "cutadapt"
+      ],
+      "doi": "10.14806/ej.17.1.200",
+      "title": "Cutadapt removes adapter sequences from high-throughput sequencing reads",
+      "year": 2011,
+      "bibtex": "@article{cutadapt,\n  author = {Martin, Marcel},\n  title = {Cutadapt removes adapter sequences from high-throughput sequencing reads},\n  journal = {EMBnet.journal},\n  publisher = {EMBnet Stichting},\n  volume = {17},\n  number = {1},\n  pages = {10},\n  year = {2011},\n  doi = {10.14806/ej.17.1.200},\n  url = {http://dx.doi.org/10.14806/ej.17.1.200}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "dada2": {
+      "name": "DADA2",
+      "aliases": [
+        "bioconductor-dada2",
+        "dada2"
+      ],
+      "doi": "10.1038/nmeth.3869",
+      "title": "DADA2: High-resolution sample inference from Illumina amplicon data",
+      "year": 2016,
+      "bibtex": "@article{dada2,\n  author = {Callahan, Benjamin J and McMurdie, Paul J and Rosen, Michael J and Han, Andrew W and Johnson, Amy Jo A and Holmes, Susan P},\n  title = {DADA2: High-resolution sample inference from Illumina amplicon data},\n  journal = {Nature Methods},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {13},\n  number = {7},\n  pages = {581–583},\n  year = {2016},\n  doi = {10.1038/nmeth.3869},\n  url = {http://dx.doi.org/10.1038/nmeth.3869}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "deeptools": {
+      "name": "deepTools",
+      "aliases": [
+        "deeptools"
+      ],
+      "doi": "10.1093/nar/gkw257",
+      "title": "deepTools2: a next generation web server for deep-sequencing data analysis",
+      "year": 2016,
+      "bibtex": "@article{deeptools,\n  author = {Ramírez, Fidel and Ryan, Devon P and Grüning, Björn and Bhardwaj, Vivek and Kilpert, Fabian and Richter, Andreas S and Heyne, Steffen and Dündar, Friederike and Manke, Thomas},\n  title = {deepTools2: a next generation web server for deep-sequencing data analysis},\n  journal = {Nucleic Acids Research},\n  publisher = {Oxford University Press (OUP)},\n  volume = {44},\n  number = {W1},\n  pages = {W160–W165},\n  year = {2016},\n  doi = {10.1093/nar/gkw257},\n  url = {http://dx.doi.org/10.1093/nar/gkw257}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "deepvariant": {
+      "name": "DeepVariant",
+      "aliases": [
+        "deepvariant"
+      ],
+      "doi": "10.1038/nbt.4235",
+      "title": "A universal SNP and small-indel variant caller using deep neural networks",
+      "year": 2018,
+      "bibtex": "@article{deepvariant,\n  author = {Poplin, Ryan and Chang, Pi-Chuan and Alexander, David and Schwartz, Scott and Colthurst, Thomas and Ku, Alexander and Newburger, Dan and Dijamco, Jojo and Nguyen, Nam and Afshar, Pegah T and Gross, Sam S and Dorfman, Lizzie and McLean, Cory Y and DePristo, Mark A},\n  title = {A universal SNP and small-indel variant caller using deep neural networks},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {36},\n  number = {10},\n  pages = {983–987},\n  year = {2018},\n  doi = {10.1038/nbt.4235},\n  url = {http://dx.doi.org/10.1038/nbt.4235}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "deseq2": {
+      "name": "DESeq2",
+      "aliases": [
+        "bioconductor-deseq2",
+        "deseq2"
+      ],
+      "doi": "10.1186/s13059-014-0550-8",
+      "title": "Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2",
+      "year": 2014,
+      "bibtex": "@article{deseq2,\n  author = {Love, Michael I and Huber, Wolfgang and Anders, Simon},\n  title = {Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2},\n  journal = {Genome Biology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {15},\n  number = {12},\n  year = {2014},\n  doi = {10.1186/s13059-014-0550-8},\n  url = {http://dx.doi.org/10.1186/s13059-014-0550-8}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "diffbind": {
+      "name": "DiffBind",
+      "aliases": [
+        "bioconductor-diffbind",
+        "diffbind"
+      ],
+      "doi": "10.1038/nature10730",
+      "title": "Differential oestrogen receptor binding is associated with clinical outcome in breast cancer",
+      "year": 2012,
+      "bibtex": "@article{diffbind,\n  author = {Ross-Innes, Caryn S. and Stark, Rory and Teschendorff, Andrew E. and Holmes, Kelly A. and Ali, H. Raza and Dunning, Mark J. and Brown, Gordon D. and Gojis, Ondrej and Ellis, Ian O. and Green, Andrew R. and Ali, Simak and Chin, Suet-Feung and Palmieri, Carlo and Caldas, Carlos and Carroll, Jason S.},\n  title = {Differential oestrogen receptor binding is associated with clinical outcome in breast cancer},\n  journal = {Nature},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {481},\n  number = {7381},\n  pages = {389–393},\n  year = {2012},\n  doi = {10.1038/nature10730},\n  url = {http://dx.doi.org/10.1038/nature10730}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "edger": {
+      "name": "edgeR",
+      "aliases": [
+        "bioconductor-edger",
+        "edger"
+      ],
+      "doi": "10.1093/bioinformatics/btp616",
+      "title": "edgeR: a Bioconductor package for differential expression analysis of digital gene expression data",
+      "year": 2009,
+      "bibtex": "@article{edger,\n  author = {Robinson, Mark D. and McCarthy, Davis J. and Smyth, Gordon K.},\n  title = {edgeR: a Bioconductor package for differential expression analysis of digital gene expression data},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {26},\n  number = {1},\n  pages = {139–140},\n  year = {2009},\n  doi = {10.1093/bioinformatics/btp616},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btp616}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "fastp": {
+      "name": "fastp",
+      "aliases": [
+        "fastp"
+      ],
+      "doi": "10.1093/bioinformatics/bty560",
+      "title": "fastp: an ultra-fast all-in-one FASTQ preprocessor",
+      "year": 2018,
+      "bibtex": "@article{fastp,\n  author = {Chen, Shifu and Zhou, Yanqing and Chen, Yaru and Gu, Jia},\n  title = {fastp: an ultra-fast all-in-one FASTQ preprocessor},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {34},\n  number = {17},\n  pages = {i884–i890},\n  year = {2018},\n  doi = {10.1093/bioinformatics/bty560},\n  url = {http://dx.doi.org/10.1093/bioinformatics/bty560}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "fastqc": {
+      "name": "FastQC",
+      "aliases": [
+        "fastqc"
+      ],
+      "doi": null,
+      "url": "https://www.bioinformatics.babraham.ac.uk/projects/fastqc/",
+      "title": "Andrews S. FastQC: a quality control tool for high throughput sequence data. Babraham Bioinformatics.",
+      "bibtex": "@misc{fastqc,\n  author = {Andrews, Simon},\n  title = {FastQC: a quality control tool for high throughput sequence data},\n  howpublished = {\\url{https://www.bioinformatics.babraham.ac.uk/projects/fastqc/}},\n  note = {Software, no peer-reviewed paper}\n}",
+      "source": "https://www.bioinformatics.babraham.ac.uk/projects/fastqc/ (page checked 2026-12-22)"
+    },
+    "featurecounts": {
+      "name": "featureCounts (Subread)",
+      "aliases": [
+        "subread",
+        "rsubread",
+        "bioconductor-rsubread"
+      ],
+      "doi": "10.1093/bioinformatics/btt656",
+      "title": "featureCounts: an efficient general purpose program for assigning sequence reads to genomic features",
+      "year": 2013,
+      "bibtex": "@article{featurecounts,\n  author = {Liao, Yang and Smyth, Gordon K. and Shi, Wei},\n  title = {featureCounts: an efficient general purpose program for assigning sequence reads to genomic features},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {30},\n  number = {7},\n  pages = {923–930},\n  year = {2013},\n  doi = {10.1093/bioinformatics/btt656},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btt656}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "fgsea": {
+      "name": "fgsea",
+      "aliases": [
+        "bioconductor-fgsea",
+        "fgsea"
+      ],
+      "doi": "10.1101/060012",
+      "title": "Fast gene set enrichment analysis",
+      "year": 2016,
+      "bibtex": "@article{fgsea,\n  author = {Korotkevich, Gennady and Sukhov, Vladimir and Budin, Nikolay and Shpak, Boris and Artyomov, Maxim N. and Sergushichev, Alexey},\n  title = {Fast gene set enrichment analysis},\n  publisher = {openRxiv},\n  year = {2016},\n  doi = {10.1101/060012},\n  url = {http://dx.doi.org/10.1101/060012}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "freebayes": {
+      "name": "FreeBayes",
+      "aliases": [
+        "freebayes"
+      ],
+      "doi": "10.48550/arXiv.1207.3907",
+      "title": "Haplotype-based variant detection from short-read sequencing",
+      "year": 2012,
+      "bibtex": "@misc{freebayes,\n  author = {Garrison, Erik and Marth, Gabor},\n  title = {Haplotype-based variant detection from short-read sequencing},\n  publisher = {arXiv},\n  year = {2012},\n  doi = {10.48550/ARXIV.1207.3907},\n  url = {https://arxiv.org/abs/1207.3907}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "gatk": {
+      "name": "GATK",
+      "aliases": [
+        "gatk4",
+        "gatk"
+      ],
+      "doi": "10.1101/gr.107524.110",
+      "title": "The Genome Analysis Toolkit: A MapReduce framework for analyzing next-generation DNA sequencing data",
+      "year": 2010,
+      "bibtex": "@article{gatk,\n  author = {McKenna, Aaron and Hanna, Matthew and Banks, Eric and Sivachenko, Andrey and Cibulskis, Kristian and Kernytsky, Andrew and Garimella, Kiran and Altshuler, David and Gabriel, Stacey and Daly, Mark and DePristo, Mark A.},\n  title = {The Genome Analysis Toolkit: A MapReduce framework for analyzing next-generation DNA sequencing data},\n  journal = {Genome Research},\n  publisher = {Cold Spring Harbor Laboratory},\n  volume = {20},\n  number = {9},\n  pages = {1297–1303},\n  year = {2010},\n  doi = {10.1101/gr.107524.110},\n  url = {http://dx.doi.org/10.1101/gr.107524.110}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "hisat2": {
+      "name": "HISAT2",
+      "aliases": [
+        "hisat2"
+      ],
+      "doi": "10.1038/s41587-019-0201-4",
+      "title": "Graph-based genome alignment and genotyping with HISAT2 and HISAT-genotype",
+      "year": 2019,
+      "bibtex": "@article{hisat2,\n  author = {Kim, Daehwan and Paggi, Joseph M. and Park, Chanhee and Bennett, Christopher and Salzberg, Steven L.},\n  title = {Graph-based genome alignment and genotyping with HISAT2 and HISAT-genotype},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {37},\n  number = {8},\n  pages = {907–915},\n  year = {2019},\n  doi = {10.1038/s41587-019-0201-4},\n  url = {http://dx.doi.org/10.1038/s41587-019-0201-4}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "htseq": {
+      "name": "HTSeq",
+      "aliases": [
+        "htseq"
+      ],
+      "doi": "10.1093/bioinformatics/btac166",
+      "title": "Analysing high-throughput sequencing data in Python with HTSeq 2.0",
+      "year": 2022,
+      "bibtex": "@article{htseq,\n  author = {Putri, Givanna H and Anders, Simon and Pyl, Paul Theodor and Pimanda, John E and Zanini, Fabio},\n  title = {Analysing high-throughput sequencing data in Python with HTSeq 2.0},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {38},\n  number = {10},\n  pages = {2943–2945},\n  year = {2022},\n  doi = {10.1093/bioinformatics/btac166},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btac166}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "kallisto": {
+      "name": "kallisto",
+      "aliases": [
+        "kallisto"
+      ],
+      "doi": "10.1038/nbt.3519",
+      "title": "Near-optimal probabilistic RNA-seq quantification",
+      "year": 2016,
+      "bibtex": "@article{kallisto,\n  author = {Bray, Nicolas L and Pimentel, Harold and Melsted, Páll and Pachter, Lior},\n  title = {Near-optimal probabilistic RNA-seq quantification},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {34},\n  number = {5},\n  pages = {525–527},\n  year = {2016},\n  doi = {10.1038/nbt.3519},\n  url = {http://dx.doi.org/10.1038/nbt.3519}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "kraken2": {
+      "name": "Kraken 2",
+      "aliases": [
+        "kraken2"
+      ],
+      "doi": "10.1186/s13059-019-1891-0",
+      "title": "Improved metagenomic analysis with Kraken 2",
+      "year": 2019,
+      "bibtex": "@article{kraken2,\n  author = {Wood, Derrick E. and Lu, Jennifer and Langmead, Ben},\n  title = {Improved metagenomic analysis with Kraken 2},\n  journal = {Genome Biology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {20},\n  number = {1},\n  year = {2019},\n  doi = {10.1186/s13059-019-1891-0},\n  url = {http://dx.doi.org/10.1186/s13059-019-1891-0}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "limma": {
+      "name": "limma",
+      "aliases": [
+        "bioconductor-limma",
+        "limma"
+      ],
+      "doi": "10.1093/nar/gkv007",
+      "title": "limma powers differential expression analyses for RNA-sequencing and microarray studies",
+      "year": 2015,
+      "bibtex": "@article{limma,\n  author = {Ritchie, Matthew E. and Phipson, Belinda and Wu, Di and Hu, Yifang and Law, Charity W. and Shi, Wei and Smyth, Gordon K.},\n  title = {limma powers differential expression analyses for RNA-sequencing and microarray studies},\n  journal = {Nucleic Acids Research},\n  publisher = {Oxford University Press (OUP)},\n  volume = {43},\n  number = {7},\n  pages = {e47–e47},\n  year = {2015},\n  doi = {10.1093/nar/gkv007},\n  url = {http://dx.doi.org/10.1093/nar/gkv007}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "macs": {
+      "name": "MACS",
+      "aliases": [
+        "macs2",
+        "macs3"
+      ],
+      "doi": "10.1186/gb-2008-9-9-r137",
+      "title": "Model-based Analysis of ChIP-Seq (MACS)",
+      "year": 2008,
+      "bibtex": "@article{macs,\n  author = {Zhang, Yong and Liu, Tao and Meyer, Clifford A and Eeckhoute, Jérôme and Johnson, David S and Bernstein, Bradley E and Nusbaum, Chad and Myers, Richard M and Brown, Myles and Li, Wei and Liu, X Shirley},\n  title = {Model-based Analysis of ChIP-Seq (MACS)},\n  journal = {Genome Biology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {9},\n  number = {9},\n  year = {2008},\n  doi = {10.1186/gb-2008-9-9-r137},\n  url = {http://dx.doi.org/10.1186/gb-2008-9-9-r137}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "maxquant": {
+      "name": "MaxQuant",
+      "aliases": [
+        "maxquant"
+      ],
+      "doi": "10.1038/nbt.1511",
+      "title": "MaxQuant enables high peptide identification rates, individualized p.p.b.-range mass accuracies and proteome-wide protein quantification",
+      "year": 2008,
+      "bibtex": "@article{maxquant,\n  author = {Cox, Jürgen and Mann, Matthias},\n  title = {MaxQuant enables high peptide identification rates, individualized p.p.b.-range mass accuracies and proteome-wide protein quantification},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {26},\n  number = {12},\n  pages = {1367–1372},\n  year = {2008},\n  doi = {10.1038/nbt.1511},\n  url = {http://dx.doi.org/10.1038/nbt.1511}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "minimap2": {
+      "name": "minimap2",
+      "aliases": [
+        "minimap2",
+        "mappy"
+      ],
+      "doi": "10.1093/bioinformatics/bty191",
+      "title": "Minimap2: pairwise alignment for nucleotide sequences",
+      "year": 2018,
+      "bibtex": "@article{minimap2,\n  author = {Li, Heng},\n  title = {Minimap2: pairwise alignment for nucleotide sequences},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {34},\n  number = {18},\n  pages = {3094–3100},\n  year = {2018},\n  doi = {10.1093/bioinformatics/bty191},\n  url = {http://dx.doi.org/10.1093/bioinformatics/bty191}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "multiqc": {
+      "name": "MultiQC",
+      "aliases": [
+        "multiqc"
+      ],
+      "doi": "10.1093/bioinformatics/btw354",
+      "title": "MultiQC: summarize analysis results for multiple tools and samples in a single report",
+      "year": 2016,
+      "bibtex": "@article{multiqc,\n  author = {Ewels, Philip and Magnusson, Måns and Lundin, Sverker and Käller, Max},\n  title = {MultiQC: summarize analysis results for multiple tools and samples in a single report},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {32},\n  number = {19},\n  pages = {3047–3048},\n  year = {2016},\n  doi = {10.1093/bioinformatics/btw354},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btw354}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "nextflow": {
+      "name": "Nextflow",
+      "aliases": [
+        "nextflow"
+      ],
+      "doi": "10.1038/nbt.3820",
+      "title": "Nextflow enables reproducible computational workflows",
+      "year": 2017,
+      "bibtex": "@article{nextflow,\n  author = {Di Tommaso, Paolo and Chatzou, Maria and Floden, Evan W and Barja, Pablo Prieto and Palumbo, Emilio and Notredame, Cedric},\n  title = {Nextflow enables reproducible computational workflows},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {35},\n  number = {4},\n  pages = {316–319},\n  year = {2017},\n  doi = {10.1038/nbt.3820},\n  url = {http://dx.doi.org/10.1038/nbt.3820}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "nfcore": {
+      "name": "nf-core",
+      "aliases": [
+        "nf-core"
+      ],
+      "doi": "10.1038/s41587-020-0439-x",
+      "title": "The nf-core framework for community-curated bioinformatics pipelines",
+      "year": 2020,
+      "bibtex": "@article{nfcore,\n  author = {Ewels, Philip A. and Peltzer, Alexander and Fillinger, Sven and Patel, Harshil and Alneberg, Johannes and Wilm, Andreas and Garcia, Maxime Ulysse and Di Tommaso, Paolo and Nahnsen, Sven},\n  title = {The nf-core framework for community-curated bioinformatics pipelines},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {38},\n  number = {3},\n  pages = {276–278},\n  year = {2020},\n  doi = {10.1038/s41587-020-0439-x},\n  url = {http://dx.doi.org/10.1038/s41587-020-0439-x}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "numpy": {
+      "name": "NumPy",
+      "aliases": [
+        "numpy"
+      ],
+      "doi": "10.1038/s41586-020-2649-2",
+      "title": "Array programming with NumPy",
+      "year": 2020,
+      "bibtex": "@article{numpy,\n  author = {Harris, Charles R. and Millman, K. Jarrod and van der Walt, Stéfan J. and Gommers, Ralf and Virtanen, Pauli and Cournapeau, David and Wieser, Eric and Taylor, Julian and Berg, Sebastian and Smith, Nathaniel J. and Kern, Robert and Picus, Matti and Hoyer, Stephan and van Kerkwijk, Marten H. and Brett, Matthew and Haldane, Allan and del Río, Jaime Fernández and Wiebe, Mark and Peterson, Pearu and Gérard-Marchant, Pierre and Sheppard, Kevin and Reddy, Tyler and Weckesser, Warren and Abbasi, Hameer and Gohlke, Christoph and Oliphant, Travis E.},\n  title = {Array programming with NumPy},\n  journal = {Nature},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {585},\n  number = {7825},\n  pages = {357–362},\n  year = {2020},\n  doi = {10.1038/s41586-020-2649-2},\n  url = {http://dx.doi.org/10.1038/s41586-020-2649-2}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "pandas": {
+      "name": "pandas",
+      "aliases": [
+        "pandas"
+      ],
+      "doi": "10.25080/Majora-92bf1922-00a",
+      "title": "Data Structures for Statistical Computing in Python",
+      "year": 2010,
+      "bibtex": "@inproceedings{pandas,\n  author = {McKinney, Wes},\n  title = {Data Structures for Statistical Computing in Python},\n  publisher = {SciPy},\n  pages = {56–61},\n  year = {2010},\n  doi = {10.25080/majora-92bf1922-00a},\n  url = {http://dx.doi.org/10.25080/Majora-92bf1922-00a}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "picard": {
+      "name": "Picard",
+      "aliases": [
+        "picard"
+      ],
+      "doi": null,
+      "url": "https://broadinstitute.github.io/picard/",
+      "title": "Broad Institute. Picard toolkit. https://broadinstitute.github.io/picard/",
+      "bibtex": "@misc{picard,\n  author = {{Broad Institute}},\n  title = {Picard toolkit},\n  howpublished = {\\url{https://broadinstitute.github.io/picard/}},\n  note = {Software, no peer-reviewed paper}\n}",
+      "source": "https://broadinstitute.github.io/picard/ (page checked 2026-12-22)"
+    },
+    "pydeseq2": {
+      "name": "PyDESeq2",
+      "aliases": [
+        "pydeseq2"
+      ],
+      "doi": "10.1093/bioinformatics/btad547",
+      "title": "PyDESeq2: a python package for bulk RNA-seq differential expression analysis",
+      "year": 2023,
+      "bibtex": "@article{pydeseq2,\n  author = {Muzellec, Boris and Teleńczuk, Maria and Cabeli, Vincent and Andreux, Mathieu},\n  title = {PyDESeq2: a python package for bulk RNA-seq differential expression analysis},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {39},\n  number = {9},\n  year = {2023},\n  doi = {10.1093/bioinformatics/btad547},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btad547}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "qiime2": {
+      "name": "QIIME 2",
+      "aliases": [
+        "qiime2"
+      ],
+      "doi": "10.1038/s41587-019-0209-9",
+      "title": "Reproducible, interactive, scalable and extensible microbiome data science using QIIME 2",
+      "year": 2019,
+      "bibtex": "@article{qiime2,\n  author = {Bolyen, Evan and Rideout, Jai Ram and Dillon, Matthew R. and Bokulich, Nicholas A. and Abnet, Christian C. and Al-Ghalith, Gabriel A. and Alexander, Harriet and Alm, Eric J. and Arumugam, Manimozhiyan and Asnicar, Francesco and Bai, Yang and Bisanz, Jordan E. and Bittinger, Kyle and Brejnrod, Asker and Brislawn, Colin J. and Brown, C. Titus and Callahan, Benjamin J. and Caraballo-Rodríguez, Andrés Mauricio and Chase, John and Cope, Emily K. and Da Silva, Ricardo and Diener, Christian and Dorrestein, Pieter C. and Douglas, Gavin M. and Durall, Daniel M. and Duvallet, Claire and Edwardson, Christian F. and Ernst, Madeleine and Estaki, Mehrbod and Fouquier, Jennifer and Gauglitz, Julia M. and Gibbons, Sean M. and Gibson, Deanna L. and Gonzalez, Antonio and Gorlick, Kestrel and Guo, Jiarong and Hillmann, Benjamin and Holmes, Susan and Holste, Hannes and Huttenhower, Curtis and Huttley, Gavin A. and Janssen, Stefan and Jarmusch, Alan K. and Jiang, Lingjing and Kaehler, Benjamin D. and Kang, Kyo Bin and Keefe, Christopher R. and Keim, Paul and Kelley, Scott T. and Knights, Dan and Koester, Irina and Kosciolek, Tomasz and Kreps, Jorden and Langille, Morgan G. I. and Lee, Joslynn and Ley, Ruth and Liu, Yong-Xin and Loftfield, Erikka and Lozupone, Catherine and Maher, Massoud and Marotz, Clarisse and Martin, Bryan D. and McDonald, Daniel and McIver, Lauren J. and Melnik, Alexey V. and Metcalf, Jessica L. and Morgan, Sydney C. and Morton, Jamie T. and Naimey, Ahmad Turan and Navas-Molina, Jose A. and Nothias, Louis Felix and Orchanian, Stephanie B. and Pearson, Talima and Peoples, Samuel L. and Petras, Daniel and Preuss, Mary Lai and Pruesse, Elmar and Rasmussen, Lasse Buur and Rivers, Adam and Robeson, Michael S. and Rosenthal, Patrick and Segata, Nicola and Shaffer, Michael and Shiffer, Arron and Sinha, Rashmi and Song, Se Jin and Spear, John R. and Swafford, Austin D. and Thompson, Luke R. and Torres, Pedro J. and Trinh, Pauline and Tripathi, Anupriya and Turnbaugh, Peter J. and Ul-Hasan, Sabah and van der Hooft, Justin J. J. and Vargas, Fernando and Vázquez-Baeza, Yoshiki and Vogtmann, Emily and von Hippel, Max and Walters, William and Wan, Yunhu and Wang, Mingxun and Warren, Jonathan and Weber, Kyle C. and Williamson, Charles H. D. and Willis, Amy D. and Xu, Zhenjiang Zech and Zaneveld, Jesse R. and Zhang, Yilong and Zhu, Qiyun and Knight, Rob and Caporaso, J. Gregory},\n  title = {Reproducible, interactive, scalable and extensible microbiome data science using QIIME 2},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {37},\n  number = {8},\n  pages = {852–857},\n  year = {2019},\n  doi = {10.1038/s41587-019-0209-9},\n  url = {http://dx.doi.org/10.1038/s41587-019-0209-9}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "r": {
+      "name": "R",
+      "aliases": [
+        "r",
+        "r-base"
+      ],
+      "doi": null,
+      "url": "https://www.R-project.org/",
+      "title": "R Core Team. R: A Language and Environment for Statistical Computing. R Foundation for Statistical Computing, Vienna, Austria.",
+      "bibtex": "@manual{r,\n  author = {{R Core Team}},\n  title = {R: A Language and Environment for Statistical Computing},\n  organization = {R Foundation for Statistical Computing},\n  address = {Vienna, Austria},\n  url = {https://www.R-project.org/},\n  note = {Cite the version used; citation() in R gives the year}\n}",
+      "source": "https://www.R-project.org/ (page checked 2026-12-22)"
+    },
+    "salmon": {
+      "name": "Salmon",
+      "aliases": [
+        "salmon"
+      ],
+      "doi": "10.1038/nmeth.4197",
+      "title": "Salmon provides fast and bias-aware quantification of transcript expression",
+      "year": 2017,
+      "bibtex": "@article{salmon,\n  author = {Patro, Rob and Duggal, Geet and Love, Michael I and Irizarry, Rafael A and Kingsford, Carl},\n  title = {Salmon provides fast and bias-aware quantification of transcript expression},\n  journal = {Nature Methods},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {14},\n  number = {4},\n  pages = {417–419},\n  year = {2017},\n  doi = {10.1038/nmeth.4197},\n  url = {http://dx.doi.org/10.1038/nmeth.4197}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "samtools": {
+      "name": "SAMtools / BCFtools",
+      "aliases": [
+        "samtools",
+        "bcftools",
+        "htslib"
+      ],
+      "doi": "10.1093/gigascience/giab008",
+      "title": "Twelve years of SAMtools and BCFtools",
+      "year": 2021,
+      "bibtex": "@article{samtools,\n  author = {Danecek, Petr and Bonfield, James K and Liddle, Jennifer and Marshall, John and Ohan, Valeriu and Pollard, Martin O and Whitwham, Andrew and Keane, Thomas and McCarthy, Shane A and Davies, Robert M and Li, Heng},\n  title = {Twelve years of SAMtools and BCFtools},\n  journal = {GigaScience},\n  publisher = {Oxford University Press (OUP)},\n  volume = {10},\n  number = {2},\n  year = {2021},\n  doi = {10.1093/gigascience/giab008},\n  url = {http://dx.doi.org/10.1093/gigascience/giab008}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "scanpy": {
+      "name": "Scanpy",
+      "aliases": [
+        "scanpy"
+      ],
+      "doi": "10.1186/s13059-017-1382-0",
+      "title": "SCANPY: large-scale single-cell gene expression data analysis",
+      "year": 2018,
+      "bibtex": "@article{scanpy,\n  author = {Wolf, F. Alexander and Angerer, Philipp and Theis, Fabian J.},\n  title = {SCANPY: large-scale single-cell gene expression data analysis},\n  journal = {Genome Biology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {19},\n  number = {1},\n  year = {2018},\n  doi = {10.1186/s13059-017-1382-0},\n  url = {http://dx.doi.org/10.1186/s13059-017-1382-0}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "scikit-learn": {
+      "name": "scikit-learn",
+      "aliases": [
+        "scikit-learn"
+      ],
+      "doi": null,
+      "url": "https://jmlr.org/papers/v12/pedregosa11a.html",
+      "title": "Pedregosa F. et al. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research 12:2825-2830 (2011).",
+      "bibtex": "@article{scikit-learn,\n  author = {Pedregosa, F. and Varoquaux, G. and Gramfort, A. and Michel, V. and Thirion, B. and Grisel, O. and Blondel, M. and Prettenhofer, P. and Weiss, R. and Dubourg, V. and Vanderplas, J. and Passos, A. and Cournapeau, D. and Brucher, M. and Perrot, M. and Duchesnay, E.},\n  title = {Scikit-learn: Machine Learning in Python},\n  journal = {Journal of Machine Learning Research},\n  volume = {12},\n  pages = {2825--2830},\n  year = {2011},\n  url = {https://jmlr.org/papers/v12/pedregosa11a.html}\n}",
+      "source": "https://jmlr.org/papers/v12/pedregosa11a.html (page checked 2026-12-22)"
+    },
+    "scipy": {
+      "name": "SciPy",
+      "aliases": [
+        "scipy"
+      ],
+      "doi": "10.1038/s41592-019-0686-2",
+      "title": "SciPy 1.0: fundamental algorithms for scientific computing in Python",
+      "year": 2020,
+      "bibtex": "@article{scipy,\n  author = {Virtanen, Pauli and Gommers, Ralf and Oliphant, Travis E. and Haberland, Matt and Reddy, Tyler and Cournapeau, David and Burovski, Evgeni and Peterson, Pearu and Weckesser, Warren and Bright, Jonathan and van der Walt, Stéfan J. and Brett, Matthew and Wilson, Joshua and Millman, K. Jarrod and Mayorov, Nikolay and Nelson, Andrew R. J. and Jones, Eric and Kern, Robert and Larson, Eric and Carey, C J and Polat, İlhan and Feng, Yu and Moore, Eric W. and VanderPlas, Jake and Laxalde, Denis and Perktold, Josef and Cimrman, Robert and Henriksen, Ian and Quintero, E. A. and Harris, Charles R. and Archibald, Anne M. and Ribeiro, Antônio H. and Pedregosa, Fabian and van Mulbregt, Paul and Vijaykumar, Aditya and Bardelli, Alessandro Pietro and Rothberg, Alex and Hilboll, Andreas and Kloeckner, Andreas and Scopatz, Anthony and Lee, Antony and Rokem, Ariel and Woods, C. Nathan and Fulton, Chad and Masson, Charles and Häggström, Christian and Fitzgerald, Clark and Nicholson, David A. and Hagen, David R. and Pasechnik, Dmitrii V. and Olivetti, Emanuele and Martin, Eric and Wieser, Eric and Silva, Fabrice and Lenders, Felix and Wilhelm, Florian and Young, G. and Price, Gavin A. and Ingold, Gert-Ludwig and Allen, Gregory E. and Lee, Gregory R. and Audren, Hervé and Probst, Irvin and Dietrich, Jörg P. and Silterra, Jacob and Webber, James T and Slavič, Janko and Nothman, Joel and Buchner, Johannes and Kulick, Johannes and Schönberger, Johannes L. and de Miranda Cardoso, José Vinícius and Reimer, Joscha and Harrington, Joseph and Rodríguez, Juan Luis Cano and Nunez-Iglesias, Juan and Kuczynski, Justin and Tritz, Kevin and Thoma, Martin and Newville, Matthew and Kümmerer, Matthias and Bolingbroke, Maximilian and Tartre, Michael and Pak, Mikhail and Smith, Nathaniel J. and Nowaczyk, Nikolai and Shebanov, Nikolay and Pavlyk, Oleksandr and Brodtkorb, Per A. and Lee, Perry and McGibbon, Robert T. and Feldbauer, Roman and Lewis, Sam and Tygier, Sam and Sievert, Scott and Vigna, Sebastiano and Peterson, Stefan and More, Surhud and Pudlik, Tadeusz and Oshima, Takuya and Pingel, Thomas J. and Robitaille, Thomas P. and Spura, Thomas and Jones, Thouis R. and Cera, Tim and Leslie, Tim and Zito, Tiziano and Krauss, Tom and Upadhyay, Utkarsh and Halchenko, Yaroslav O. and Vázquez-Baeza, Yoshiki},\n  title = {SciPy 1.0: fundamental algorithms for scientific computing in Python},\n  journal = {Nature Methods},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {17},\n  number = {3},\n  pages = {261–272},\n  year = {2020},\n  doi = {10.1038/s41592-019-0686-2},\n  url = {http://dx.doi.org/10.1038/s41592-019-0686-2}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "seurat": {
+      "name": "Seurat",
+      "aliases": [
+        "r-seurat",
+        "seurat"
+      ],
+      "doi": "10.1038/s41587-023-01767-y",
+      "title": "Dictionary learning for integrative, multimodal and scalable single-cell analysis",
+      "year": 2023,
+      "bibtex": "@article{seurat,\n  author = {Hao, Yuhan and Stuart, Tim and Kowalski, Madeline H. and Choudhary, Saket and Hoffman, Paul and Hartman, Austin and Srivastava, Avi and Molla, Gesmira and Madad, Shaista and Fernandez-Granda, Carlos and Satija, Rahul},\n  title = {Dictionary learning for integrative, multimodal and scalable single-cell analysis},\n  journal = {Nature Biotechnology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {42},\n  number = {2},\n  pages = {293–304},\n  year = {2023},\n  doi = {10.1038/s41587-023-01767-y},\n  url = {http://dx.doi.org/10.1038/s41587-023-01767-y}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "snakemake": {
+      "name": "Snakemake",
+      "aliases": [
+        "snakemake",
+        "snakemake-minimal"
+      ],
+      "doi": "10.12688/f1000research.29032.2",
+      "title": "Sustainable data analysis with Snakemake",
+      "year": 2021,
+      "bibtex": "@article{snakemake,\n  author = {Mölder, Felix and Jablonski, Kim Philipp and Letcher, Brice and Hall, Michael B. and Tomkins-Tinch, Christopher H. and Sochat, Vanessa and Forster, Jan and Lee, Soohyun and Twardziok, Sven O. and Kanitz, Alexander and Wilm, Andreas and Holtgrewe, Manuel and Rahmann, Sven and Nahnsen, Sven and Köster, Johannes},\n  title = {Sustainable data analysis with Snakemake},\n  journal = {F1000Research},\n  publisher = {F1000 Research Ltd},\n  volume = {10},\n  pages = {33},\n  year = {2021},\n  doi = {10.12688/f1000research.29032.2},\n  url = {http://dx.doi.org/10.12688/f1000research.29032.2}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "snpeff": {
+      "name": "SnpEff",
+      "aliases": [
+        "snpeff"
+      ],
+      "doi": "10.4161/fly.19695",
+      "title": "A program for annotating and predicting the effects of single nucleotide polymorphisms, SnpEff: SNPs in the genome of Drosophila melanogaster strain w 1118 ; iso-2; iso-3",
+      "year": 2012,
+      "bibtex": "@article{snpeff,\n  author = {Cingolani, Pablo and Platts, Adrian and Wang, Le Lily and Coon, Melissa and Nguyen, Tung and Wang, Luan and Land, Susan J. and Lu, Xiangyi and Ruden, Douglas M.},\n  title = {A program for annotating and predicting the effects of single nucleotide polymorphisms, SnpEff: SNPs in the genome of Drosophila melanogaster strain w 1118 ; iso-2; iso-3},\n  journal = {Fly},\n  publisher = {Informa UK Limited},\n  volume = {6},\n  number = {2},\n  pages = {80–92},\n  year = {2012},\n  doi = {10.4161/fly.19695},\n  url = {http://dx.doi.org/10.4161/fly.19695}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "star": {
+      "name": "STAR",
+      "aliases": [
+        "star"
+      ],
+      "doi": "10.1093/bioinformatics/bts635",
+      "title": "STAR: ultrafast universal RNA-seq aligner",
+      "year": 2012,
+      "bibtex": "@article{star,\n  author = {Dobin, Alexander and Davis, Carrie A. and Schlesinger, Felix and Drenkow, Jorg and Zaleski, Chris and Jha, Sonali and Batut, Philippe and Chaisson, Mark and Gingeras, Thomas R.},\n  title = {STAR: ultrafast universal RNA-seq aligner},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {29},\n  number = {1},\n  pages = {15–21},\n  year = {2012},\n  doi = {10.1093/bioinformatics/bts635},\n  url = {http://dx.doi.org/10.1093/bioinformatics/bts635}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "statsmodels": {
+      "name": "statsmodels",
+      "aliases": [
+        "statsmodels"
+      ],
+      "doi": "10.25080/Majora-92bf1922-011",
+      "title": "Statsmodels: Econometric and Statistical Modeling with Python",
+      "year": 2010,
+      "bibtex": "@inproceedings{statsmodels,\n  author = {Seabold, Skipper and Perktold, Josef},\n  title = {Statsmodels: Econometric and Statistical Modeling with Python},\n  publisher = {SciPy},\n  pages = {92–96},\n  year = {2010},\n  doi = {10.25080/majora-92bf1922-011},\n  url = {http://dx.doi.org/10.25080/Majora-92bf1922-011}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "trimmomatic": {
+      "name": "Trimmomatic",
+      "aliases": [
+        "trimmomatic"
+      ],
+      "doi": "10.1093/bioinformatics/btu170",
+      "title": "Trimmomatic: a flexible trimmer for Illumina sequence data",
+      "year": 2014,
+      "bibtex": "@article{trimmomatic,\n  author = {Bolger, Anthony M. and Lohse, Marc and Usadel, Bjoern},\n  title = {Trimmomatic: a flexible trimmer for Illumina sequence data},\n  journal = {Bioinformatics},\n  publisher = {Oxford University Press (OUP)},\n  volume = {30},\n  number = {15},\n  pages = {2114–2120},\n  year = {2014},\n  doi = {10.1093/bioinformatics/btu170},\n  url = {http://dx.doi.org/10.1093/bioinformatics/btu170}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "tximport": {
+      "name": "tximport",
+      "aliases": [
+        "bioconductor-tximport",
+        "tximport"
+      ],
+      "doi": "10.12688/f1000research.7563.2",
+      "title": "Differential analyses for RNA-seq: transcript-level estimates improve gene-level inferences",
+      "year": 2016,
+      "bibtex": "@article{tximport,\n  author = {Soneson, Charlotte and Love, Michael I. and Robinson, Mark D.},\n  title = {Differential analyses for RNA-seq: transcript-level estimates improve gene-level inferences},\n  journal = {F1000Research},\n  publisher = {F1000 Research Ltd},\n  volume = {4},\n  pages = {1521},\n  year = {2016},\n  doi = {10.12688/f1000research.7563.2},\n  url = {http://dx.doi.org/10.12688/f1000research.7563.2}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    },
+    "vep": {
+      "name": "Ensembl VEP",
+      "aliases": [
+        "ensembl-vep"
+      ],
+      "doi": "10.1186/s13059-016-0974-4",
+      "title": "The Ensembl Variant Effect Predictor",
+      "year": 2016,
+      "bibtex": "@article{vep,\n  author = {McLaren, William and Gil, Laurent and Hunt, Sarah E. and Riat, Harpreet Singh and Ritchie, Graham R. S. and Thormann, Anja and Flicek, Paul and Cunningham, Fiona},\n  title = {The Ensembl Variant Effect Predictor},\n  journal = {Genome Biology},\n  publisher = {Springer Science and Business Media LLC},\n  volume = {17},\n  number = {1},\n  year = {2016},\n  doi = {10.1186/s13059-016-0974-4},\n  url = {http://dx.doi.org/10.1186/s13059-016-0974-4}\n}",
+      "source": "doi.org content negotiation (BibTeX), checked 2026-12-22"
+    }
+  }
+}

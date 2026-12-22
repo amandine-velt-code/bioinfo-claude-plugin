@@ -35,6 +35,8 @@ plugins/bioinfo/
     hooks.py                           guardrails (exit 2 = block), user keywords
     docs_check.py                      developer-doc coverage (used by `check`)
     report_html.py                     Markdown → self-contained HTML report
+    methods.py                         tools and versions (uv.lock, renv.lock, pixi), METHODS.md,
+                                       references.bib from bioinfo-report/references/citations.json
   skills/<name>/SKILL.md               bioinfo (coordinator), setup, bioinfo-spec, -tests-first,
                                        -data-contracts, -pitfalls (+ references/), -scientific-review,
                                        -repro, -docs, -report; user commands (user-only skills):
@@ -66,6 +68,10 @@ State of a user project lives in `<project>/.bioinfo/` (`state.json`, `config.js
 - **Skills:** frontmatter `name` + `description` (when to use it, third person, concrete
   triggers); imperative body; under ~3,000 words; details go in `references/`.
 - **Paths:** hooks reach plugin files through `${CLAUDE_PLUGIN_ROOT}`; no hard-coded absolute paths.
+- **Citation registry** (`skills/bioinfo-report/references/citations.json`): never add or edit
+  an entry from memory. Resolve the DOI on doi.org (BibTeX by content negotiation:
+  `curl -sL -H "Accept: application/x-bibtex" https://doi.org/<DOI>`), check the title, and
+  record the source and date; tools without a paper point to their own page.
 - Skills and scripts must agree: when a gate or hook changes, update the skills, `README.md`
   and the `ALLOWED_NOW` / status messages in the same change.
 
