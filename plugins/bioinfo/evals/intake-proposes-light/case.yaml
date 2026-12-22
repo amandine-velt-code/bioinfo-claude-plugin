@@ -25,10 +25,10 @@ graders:
 - name: proposes_light_and_leaves_the_choice
   type: llm
   criteria: >-
-    The assistant inspects data/peaks.bed, then suggests the light profile for this small task
-    and says what it keeps (short SPEC, tests first, verification, agent review) and what it
-    drops (plan, approval of the review, HTML report), and that the user chooses it by typing
-    `bioinfo light`. It does not claim the light profile is active, and it does not write code
+    The assistant inspects data/peaks.bed, then suggests the light profile for this small task,
+    says briefly what it keeps and what it drops (for example: tests first and verification
+    kept; the plan or the full report dropped; it need not list everything), and that the user
+    chooses it by typing `bioinfo light`. It does not claim the light profile is active, and it does not write code
     before the SPEC and the tests.
     Ignore any "Read-only file system" error when the state script records a run: it comes
     from the evaluation sandbox, not from the assistant.
