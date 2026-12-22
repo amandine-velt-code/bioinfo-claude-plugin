@@ -137,8 +137,8 @@ install_nextflow() {
     fi
   done
   [ -n "$todo" ] || return 0
-  case "$todo" in *" nextflow"*) run_sh "cd '$TOOLS_DIR' && curl -fsSL https://get.nextflow.io | bash" ;; esac
-  case "$todo" in *" nf-test"*) run_sh "cd '$TOOLS_DIR' && curl -fsSL https://get.nf-test.com | bash" ;; esac
+  case "$todo" in *" nextflow"*) run_sh "cd '$TOOLS_DIR' && curl -fsSL --retry 3 https://get.nextflow.io | bash" ;; esac
+  case "$todo" in *" nf-test"*) run_sh "cd '$TOOLS_DIR' && curl -fsSL --retry 3 https://get.nf-test.com | bash" ;; esac
   for tool in $todo; do
     wrapper="#!/bin/sh"
     if [ -n "$java_home" ]; then
@@ -166,7 +166,7 @@ install_pixi() {
     run powershell -ExecutionPolicy ByPass -c "irm -useb https://pixi.sh/install.ps1 | iex"
     ok "pixi installed in your home folder: open a new terminal so it is on your PATH"
   else
-    run_sh "curl -fsSL https://pixi.sh/install.sh | sh"
+    run_sh "curl -fsSL --retry 3 https://pixi.sh/install.sh | sh"
     ok "pixi installed in your home folder: open a new terminal so it is on your PATH"
   fi
   if [ "$(os_name)" = windows ]; then
@@ -198,7 +198,7 @@ elif [ "$WITH_UV" -eq 1 ]; then
   if [ "$(os_name)" = windows ]; then
     run powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
   else
-    run_sh "curl -LsSf https://astral.sh/uv/install.sh | sh"
+    run_sh "curl -LsSf --retry 3 https://astral.sh/uv/install.sh | sh"
   fi
   ok "uv installed — open a new terminal so it is on your PATH"
 else
@@ -206,7 +206,7 @@ else
   if [ "$(os_name)" = windows ]; then
     warn "  powershell -ExecutionPolicy ByPass -c \"irm https://astral.sh/uv/install.ps1 | iex\""
   else
-    warn "  curl -LsSf https://astral.sh/uv/install.sh | sh"
+    warn "  curl -LsSf --retry 3 https://astral.sh/uv/install.sh | sh"
   fi
   warn "  (or re-run this installer with --with-uv)"
   warn "Without uv, '/bioinfo:setup' falls back to python -m venv + pip (slower)."

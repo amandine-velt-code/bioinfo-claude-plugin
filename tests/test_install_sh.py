@@ -146,3 +146,17 @@ def test_pixi_already_installed_is_kept(tmp_path):
                BIOINFO_MISSING="java", PATH=str(fake) + os.pathsep + os.environ.get("PATH", ""))
     assert proc.returncode == 0, proc.text
     assert "pixi.sh/install" not in proc.text, proc.text
+
+
+def test_every_download_retries_on_transient_errors():
+    lines = [line for line in INSTALL.read_text(encoding="utf-8").splitlines()
+             if "curl " in line and not line.lstrip().startswith("#")]
+    assert lines
+    for line in lines:
+        assert "--retry 3" in line, line
+
+
+def test_ci_pins_the_macos_runner():
+    workflow = (REPO / ".github" / "workflows" / "plugin-tests.yml").read_text(encoding="utf-8")
+    assert "macos-latest" not in workflow
+    assert "macos-14" in workflow

@@ -20,6 +20,10 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   only once a pending question is answered; the phase-3 status says so.
 - Evals: `intake-questions`, `decide-or-ask` (20 cases).
 
+### Changed
+- `install.sh`: every download retries transient network errors (`curl --retry 3`).
+- CI: the macOS jobs run on `macos-14` instead of `macos-latest`.
+
 ### Notes
 - Approvals stay typed (`approved`): questionnaires are not available in non-interactive
   sessions, and a click in one is not accepted as an approval.
