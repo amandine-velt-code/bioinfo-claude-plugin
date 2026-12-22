@@ -57,3 +57,11 @@ def test_french_override_under_cp1252_stdin(project: Project):
     project.prompt("dérogation : données de démonstration", env=CP1252_ENV)
     overrides = project.state()["overrides"]
     assert overrides and overrides[0]["reason"] == "données de démonstration"
+
+
+def test_approval_that_cannot_be_saved_is_reported(project: Project):
+    project.fill("SPEC.md")
+    (project.root / ".bioinfo" / "state.tmp").mkdir()  # the state write fails
+    res = project.prompt("approved")
+    assert res.code == 0, res
+    assert "could not be saved" in res.json().get("systemMessage", ""), res

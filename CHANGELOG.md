@@ -2,6 +2,34 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.5.0 — unreleased
+
+### Added
+- **R projects**: detected wherever the code lives (`R/`, `scripts/`, `analysis/`, `.Rmd`,
+  Quarto documents with R chunks, `*.Rproj`, `DESCRIPTION`, `renv.lock`, `renv/`); tests run
+  with `testthat::test_local()` for an R package and `testthat::test_dir('tests/testthat')`
+  otherwise; lint covers every R folder; `Rscript` is found on Windows even when R is not on
+  `PATH`; with renv, `setup` installs testthat and lintr in the project library.
+- `setup <languages>` (`python`, `r`, `nextflow`): in phase 0 it sets the languages and test
+  commands of `.bioinfo/config.json`; later, `setup` only adds the commands of a language
+  found in the project, never removes one.
+- Gate: code in a language without test commands blocks every phase from 2 on.
+- `install.sh --with-r` (R, testthat, lintr through apt, dnf, Homebrew or winget) and
+  `--with-nextflow` (Java 21 through uv, Nextflow and nf-test in the home folder, no sudo;
+  WSL2 on Windows), plus `--tools-only` and `--dry-run`. Guide: `docs/install-tools.md`.
+- CI job running the R tests with a real R and testthat.
+
+### Changed
+- A recorded run counts only if it ran the test commands configured now.
+- A RED is judged command by command: it is valid when at least one command really fails and
+  no command is missing a tool; "No test files found" and "there is no package called …"
+  are never a RED.
+
+### Fixed
+- State writes retry when Windows briefly locks `state.json` (antivirus, indexer), and a
+  user keyword (`approved`, `override:`…) that cannot be saved is reported instead of being
+  lost silently.
+
 ## 0.4.1 — 2026-12-21
 
 ### Added

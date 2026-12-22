@@ -131,3 +131,22 @@ def test_unwritable_state_is_a_clear_message_not_a_traceback(project: Project):
     assert "[bioinfo]" in out and "could not save" in out.lower(), res
     assert ".bioinfo" in out, res
     assert res.code not in (0, 1), res  # neither "green" nor "tests failed"
+
+
+def test_state_write_retries_a_transient_lock(project: Project, monkeypatch):
+    """On Windows an antivirus or indexer can hold state.json open for a moment."""
+    import bioinfo_state as bs
+    real = bs.os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(13, "The process cannot access the file")
+        return real(src, dst)
+
+    monkeypatch.setattr(bs.os, "replace", flaky)
+    state = bs.load_state(project.root)
+    state["task"] = "saved after retries"
+    bs.save_state(project.root, state)
+    assert project.state()["task"] == "saved after retries"

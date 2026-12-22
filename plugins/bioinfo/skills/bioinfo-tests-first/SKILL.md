@@ -66,6 +66,8 @@ test_that("normalisation keeps samples and their order", {
 })
 ```
 
+R notes: use testthat edition 3 (`local_edition(3)` or `Config/testthat/edition: 3`); put shared fixtures in `tests/testthat/helper-*.R`; outside a package, load the code under test with `source(test_path("..", "..", "R", "file.R"))`. Snapshots (`expect_snapshot()`, `tests/testthat/_snaps/`) hold expected values: they are part of the approved tests, so a new or changed snapshot needs the user's approval like any test.
+
 ```groovy
 // tests/main.nf.test
 nextflow_pipeline {

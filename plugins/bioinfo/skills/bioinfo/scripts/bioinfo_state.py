@@ -7,9 +7,11 @@ toolchain setup.
 
 Commands (run from the project root):
     init "<task>"     activate bioinfo mode and create .bioinfo/
-    setup             create/complete the project environment with uv
-                      (pytest, ruff, mypy, hypothesis, pandera, pydantic) and
-                      point .bioinfo/config.json at it
+    setup [lang ...]  create/complete the project toolchain: Python tools with uv in .venv,
+                      R packages with renv when the project uses it, checks for R and
+                      Nextflow tools. Languages (python, r, nextflow): given explicitly in
+                      phase 0 they set the commands of .bioinfo/config.json; otherwise, or
+                      after phase 0, missing languages are only ever added.
     new "<task>"      archive the finished (or abandoned by override) task and start a new one
     status            show the current phase and what is missing to move on
     test              run the test commands and record the result
@@ -37,6 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -68,8 +71,11 @@ REPORT_INPUTS = ("REPORT.md", "DECISIONS.md", "REVIEW.md", "REPRO.md")
 PY_DEV_TOOLS = ["pytest", "hypothesis", "ruff", "mypy", "pandera", "pydantic"]
 PROJECT_PYTHON = "3.12"  # default for a new project .venv when the project pins nothing
 
-R_TEST_CMD = "Rscript -e \"testthat::test_dir('tests/testthat', stop_on_failure = TRUE)\""
-R_LINT_CMD = "Rscript -e \"quit(status = length(lintr::lint_dir('R')) > 0)\""
+LANGUAGES = ("python", "r", "nextflow")
+LANG_LABEL = {"python": "Python", "r": "R", "nextflow": "Nextflow"}
+R_TEST_DIR = "testthat::test_dir('tests/testthat', stop_on_failure = TRUE)"
+R_TEST_PKG = "testthat::test_local(stop_on_failure = TRUE)"
+R_LINT = "quit(status = length(lintr::lint_dir('.', exclusions = list('renv', 'packrat'))) > 0)"
 
 CODE_EXT = {
     ".py", ".pyx", ".r", ".rmd", ".qmd", ".nf", ".smk", ".sh", ".bash",
@@ -169,7 +175,15 @@ def save_state(root: Path, state: Dict[str, Any]) -> None:
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(state, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
-        os.replace(tmp, path)
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                # Windows: an antivirus or indexer may hold state.json open for a moment.
+                if attempt == 5:
+                    raise
+                time.sleep(0.05 * 2 ** attempt)
     except OSError as e:
         raise StateWriteError(tmp, e) from e
 
@@ -413,6 +427,20 @@ def report_fingerprint(root: Path, code_fp: str) -> str:
     return fingerprint({**docs, "code": code_fp})
 
 
+def expected_cmds(root: Path, key: str) -> List[str]:
+    cfg = load_config(root)
+    cmds = list(cfg.get("test_cmds", []))
+    if key == "last_check":
+        cmds += list(cfg.get("lint_cmds", [])) + list(cfg.get("type_cmds", []))
+    return cmds
+
+
+def run_cmds_current(root: Path, run: Dict[str, Any], key: str) -> bool:
+    """A run counts only if it ran the commands configured now (runs recorded before
+    commands were stored are accepted)."""
+    return "cmds" not in run or run["cmds"] == expected_cmds(root, key)
+
+
 def run_is_current(root: Path, state: Dict[str, Any], key: str, tests_only: bool = False,
                    any_exit: bool = False) -> bool:
     """True if the recorded run `key` exists, is green (unless any_exit, or for red_run),
@@ -421,6 +449,8 @@ def run_is_current(root: Path, state: Dict[str, Any], key: str, tests_only: bool
     if not run:
         return False
     if key != "red_run" and not any_exit and run.get("exit") != 0:
+        return False
+    if key != "red_run" and not run_cmds_current(root, run, key):
         return False
     tests_fp, code_fp = code_fingerprints(root)
     if tests_only:
@@ -439,21 +469,91 @@ def venv_exe(root: Path, name: str) -> Path:
     return venv_bin(root) / (name + (".exe" if os.name == "nt" else ""))
 
 
+def file_language(path: Path) -> Optional[str]:
+    """Language of one code file, from its name (and, for Quarto, its chunks)."""
+    name = path.name.lower()
+    suffix = path.suffix.lower()
+    if suffix in (".py", ".pyx", ".ipynb"):
+        return "python"
+    if suffix in (".r", ".rmd"):
+        return "r"
+    if suffix == ".nf" or name.endswith(".nf.test"):
+        return "nextflow"
+    if suffix == ".qmd":
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        if re.search(r"```\{r\b", text):
+            return "r"
+        if re.search(r"```\{python\b", text):
+            return "python"
+    return None
+
+
+def code_languages(root: Path) -> List[str]:
+    """Languages the project's files show (no default), in LANGUAGES order."""
+    found = set()
+    if any((root / n).exists() for n in ("pyproject.toml", "setup.py", "setup.cfg",
+                                          "requirements.txt")):
+        found.add("python")
+    if any((root / n).exists() for n in ("DESCRIPTION", "renv.lock", "renv")) or any(
+            root.glob("*.Rproj")):
+        found.add("r")
+    if any((root / n).exists() for n in ("main.nf", "nextflow.config")):
+        found.add("nextflow")
+    for p in iter_tracked(root, load_config(root).get("ignore_dirs", [])):
+        lang = file_language(p)
+        if lang:
+            found.add(lang)
+    return [lang for lang in LANGUAGES if lang in found]
+
+
 def detect_languages(root: Path) -> List[str]:
-    has = lambda *names: any((root / n).exists() for n in names)  # noqa: E731
-    py = has("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt") or any(
-        root.glob("*.py")) or (root / "src").is_dir()
-    r = has("DESCRIPTION", "renv.lock") or any(root.glob("*.R")) or (
-        root / "tests" / "testthat").is_dir()
-    nf = has("main.nf", "nextflow.config")
-    langs = []
-    if py or not (r or nf):
-        langs.append("python")
-    if r:
-        langs.append("r")
-    if nf:
-        langs.append("nextflow")
-    return langs
+    """Languages of the project; an empty project is taken as Python."""
+    return code_languages(root) or ["python"]
+
+
+def language_example(root: Path, lang: str) -> str:
+    for p in iter_tracked(root, load_config(root).get("ignore_dirs", [])):
+        if file_language(p) == lang:
+            return display_path(root, p)
+    return "project files"
+
+
+def find_rscript(which: Any = shutil.which, env: Optional[Dict[str, str]] = None,
+                 windows: Optional[bool] = None) -> Optional[str]:
+    """`Rscript` if it is on PATH, else its full path in the usual install places (R is
+    not added to PATH by the Windows installer), else None."""
+    env = dict(os.environ) if env is None else env
+    windows = (os.name == "nt") if windows is None else windows
+    if which("Rscript"):
+        return "Rscript"
+    if not windows:
+        for c in ("/Library/Frameworks/R.framework/Resources/bin/Rscript",
+                  "/opt/homebrew/bin/Rscript", "/usr/local/bin/Rscript"):
+            if Path(c).is_file():
+                return c
+        return None
+    bases = [Path(env[k]) / "R" for k in ("ProgramFiles", "ProgramW6432") if env.get(k)]
+    if env.get("LOCALAPPDATA"):
+        bases.append(Path(env["LOCALAPPDATA"]) / "Programs" / "R")
+    found: List[Tuple[Tuple[int, ...], Path]] = []
+    for base in bases:
+        for d in base.glob("R-*"):
+            exe = d / "bin" / "Rscript.exe"
+            if exe.is_file():
+                version = tuple(int(x) for x in re.findall(r"\d+", d.name))
+                found.append((version, exe))
+    return str(max(found)[1]) if found else None
+
+
+def r_cmds(root: Path, rscript: Optional[str] = None) -> Dict[str, List[str]]:
+    exe = rscript or find_rscript() or "Rscript"
+    run = "Rscript" if exe == "Rscript" else f'"{exe}"'
+    test = R_TEST_PKG if (root / "DESCRIPTION").is_file() else R_TEST_DIR
+    return {"test_cmds": [f'{run} -e "{test}"'], "lint_cmds": [f'{run} -e "{R_LINT}"'],
+            "type_cmds": []}
 
 
 def python_cmds(root: Path) -> Dict[str, List[str]]:
@@ -474,18 +574,23 @@ def python_cmds(root: Path) -> Dict[str, List[str]]:
     }
 
 
-def detect_config(root: Path) -> Dict[str, Any]:
-    langs = detect_languages(root)
+def lang_cmds(root: Path, lang: str) -> Dict[str, List[str]]:
+    if lang == "python":
+        return python_cmds(root)
+    if lang == "r":
+        return r_cmds(root)
+    if lang == "nextflow":
+        return {"test_cmds": ["nf-test test"], "lint_cmds": ["nextflow lint ."],
+                "type_cmds": []}
+    return {"test_cmds": [], "lint_cmds": [], "type_cmds": []}
+
+
+def detect_config(root: Path, langs: Optional[List[str]] = None) -> Dict[str, Any]:
+    langs = list(langs) if langs else detect_languages(root)
     cfg: Dict[str, Any] = {"languages": langs, "test_cmds": [], "lint_cmds": [], "type_cmds": []}
-    if "python" in langs:
-        for k, v in python_cmds(root).items():
+    for lang in langs:
+        for k, v in lang_cmds(root, lang).items():
             cfg[k] += v
-    if "r" in langs:
-        cfg["test_cmds"].append(R_TEST_CMD)
-        cfg["lint_cmds"].append(R_LINT_CMD)
-    if "nextflow" in langs:
-        cfg["test_cmds"].append("nf-test test")
-        cfg["lint_cmds"].append("nextflow lint .")
     cfg.update({
         "docs": {"dev_dir": "docs/dev", "required": True},
         "ignore_dirs": [],
@@ -552,6 +657,9 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
         run = state.get(key)
         if not run or run.get("exit") != 0:
             problems.append(f"`{label}` is not green: run `{label}` until it passes.")
+        elif not run_cmds_current(root, run, key):
+            problems.append(f"The test commands changed since the last green `{label}` "
+                            f"(.bioinfo/config.json): run `{label}` again.")
         elif not run_is_current(root, state, key):
             problems.append(f"Code changed since the last green `{label}`: run it again.")
 
@@ -574,6 +682,16 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
         need_run("last_check", "check")
     if phase >= 3:
         need_tests_approval()
+    if phase >= 2:
+        cfg = load_config(root)
+        if "languages" in cfg:
+            for lang in code_languages(root):
+                if lang not in cfg["languages"]:
+                    label = LANG_LABEL[lang]
+                    problems.append(
+                        f"{label} code found ({language_example(root, lang)}) but "
+                        f".bioinfo/config.json does not test {label}: run `setup` to add its "
+                        "test commands.")
     if phase == 5:
         dec = doc_path(root, "DECISIONS.md")
         dec_text = re.sub(r"<!--.*?-->", "", dec.read_text(encoding="utf-8", errors="replace"),
@@ -655,14 +773,24 @@ def migrate_v1(root: Path, old: Dict[str, Any]) -> Dict[str, Any]:
 # --------------------------------------------------------------------------
 MISSING_TOOL_RE = re.compile(
     r"command not found|is not recognized as an internal or external command"
+    r"|there is no package called"
     r"|n'est pas reconnu en tant que commande|python was not found|python est introuvable"
     r"|^\S*sh(?:\.exe)?: (?:line )?\d*:? ?\S+: not found",
     re.IGNORECASE | re.MULTILINE)
 
 
 def run_cmds(root: Path, cmds: List[str], timeout: int) -> Tuple[int, str]:
+    worst, out, _ = run_cmds_each(root, cmds, timeout)
+    return worst, out
+
+
+def run_cmds_each(root: Path, cmds: List[str], timeout: int
+                  ) -> Tuple[int, str, List[Tuple[int, str]]]:
+    """Run each command; return (first non-zero exit, combined output, per-command
+    (exit, output))."""
     worst = 0
     chunks: List[str] = []
+    each: List[Tuple[int, str]] = []
     for cmd in cmds:
         try:
             proc = subprocess.run(cmd, shell=True, cwd=root, capture_output=True,
@@ -672,9 +800,18 @@ def run_cmds(root: Path, cmds: List[str], timeout: int) -> Tuple[int, str]:
         except subprocess.TimeoutExpired:
             code, out = 124, f"TIMEOUT after {timeout} s"
         chunks.append(f"$ {cmd}\n[exit {code}]\n{out[-4000:]}")
+        each.append((code, out))
         if code != 0 and worst == 0:
             worst = code
-    return worst, "\n".join(chunks)
+    return worst, "\n".join(chunks), each
+
+
+def valid_red(each: List[Tuple[int, str]]) -> bool:
+    """A RED counts if at least one command fails for real (tests ran and failed) and no
+    command is missing a tool."""
+    if any(tool_missing(c, o) for c, o in each):
+        return False
+    return any(c != 0 and not looks_like_no_tests(c, o) for c, o in each)
 
 
 def tool_missing(code: int, output: str) -> bool:
@@ -688,7 +825,8 @@ def tool_missing(code: int, output: str) -> bool:
 def looks_like_no_tests(code: int, output: str) -> bool:
     low = output.lower()
     return code == 5 or tool_missing(code, output) or "no tests ran" in low \
-        or "collected 0 items" in low
+        or "collected 0 items" in low or "no test files found" in low \
+        or re.search(r"\bran 0 tests\b", low) is not None
 
 
 # --------------------------------------------------------------------------
@@ -909,9 +1047,87 @@ def point_config_at_venv(root: Path) -> bool:
     return changed
 
 
-def cmd_setup(root: Path) -> int:
-    langs = detect_languages(root)
-    report: List[str] = [f"Detected languages: {', '.join(langs)}"]
+def update_config_languages(root: Path, wanted: List[str], explicit: bool) -> List[str]:
+    """Set (phase 0, explicit) or extend the languages of config.json. Returns report lines."""
+    path = root / STATE_DIR / CONFIG_FILE
+    if not path.exists():
+        return []
+    cfg = load_config(root)
+    current = list(cfg.get("languages", []))
+    phase = int(load_state(root).get("phase", 0)) if state_path(root).exists() else 0
+    report: List[str] = []
+    if explicit and phase == 0:
+        if wanted != current:
+            fresh = detect_config(root, wanted)
+            for k in ("languages", "test_cmds", "lint_cmds", "type_cmds"):
+                cfg[k] = fresh[k]
+            save_config(root, cfg)
+            msg = (f"config.json languages set to {', '.join(wanted)} (was "
+                   f"{', '.join(current) or 'none'}); commands rebuilt.")
+            journal(root, "setup: " + msg)
+            report.append(msg)
+        return report
+    if explicit and set(current) - set(wanted):
+        report.append("Languages can only be removed in phase 0 (scoping); nothing was "
+                      "removed. Only the user can decide to drop a test command later.")
+    added = [lang for lang in wanted if lang not in current]
+    for lang in added:
+        cmds = lang_cmds(root, lang)
+        for k in ("test_cmds", "lint_cmds", "type_cmds"):
+            cfg[k] = list(cfg.get(k, [])) + cmds[k]
+        current.append(lang)
+        msg = (f"added {LANG_LABEL[lang]} commands to config.json: "
+               + "; ".join(cmds["test_cmds"] + cmds["lint_cmds"]))
+        journal(root, "setup: " + msg)
+        report.append(msg[0].upper() + msg[1:] + ".")
+    if added:
+        cfg["languages"] = current
+        save_config(root, cfg)
+    return report
+
+
+def setup_r(root: Path) -> List[str]:
+    rscript = find_rscript()
+    if rscript is None:
+        return ["R not found (Rscript is neither on PATH nor in the usual install folders): "
+                "install R, e.g. by re-running the plugin installer with --with-r "
+                "(see docs/install-tools.md). FAILED."]
+    report = [f"R: {rscript}"]
+    missing = [pkg for pkg in ("testthat", "lintr")
+               if subprocess.run([rscript, "-e", f"library({pkg})"],
+                                 capture_output=True).returncode != 0]
+    if missing and (root / "renv.lock").is_file():
+        pkgs = ", ".join(f"'{m}'" for m in missing)
+        proc = subprocess.run([rscript, "-e", f"renv::install(c({pkgs}))"], cwd=root,
+                              capture_output=True, encoding="utf-8", errors="replace")
+        if proc.returncode == 0:
+            report.append(f"R packages installed in the project's renv library: "
+                          f"{', '.join(missing)} (record them with renv::snapshot()).")
+            missing = []
+        else:
+            report.append("renv::install failed: " + (proc.stdout + proc.stderr)[-300:])
+    if missing:
+        pkgs = ", ".join(f"'{m}'" for m in missing)
+        report.append(f"R packages missing: {', '.join(missing)}. FAILED. Install them in the "
+                      f"project with renv (Rscript -e \"renv::init(); renv::install(c({pkgs}))\")"
+                      f" or for the user with Rscript -e \"install.packages(c({pkgs}))\".")
+    else:
+        report.append("R testthat and lintr: OK")
+    return report
+
+
+def cmd_setup(root: Path, args: Optional[List[str]] = None) -> int:
+    args = [a.lower() for a in (args or [])]
+    unknown = [a for a in args if a not in LANGUAGES]
+    if unknown:
+        print(f"Unknown language(s): {', '.join(unknown)}. Use: {', '.join(LANGUAGES)}.")
+        return 2
+    report: List[str] = []
+    wanted = args or code_languages(root)
+    report += update_config_languages(root, wanted, explicit=bool(args))
+    cfg = load_config(root) if (root / STATE_DIR / CONFIG_FILE).exists() else {}
+    langs = list(cfg.get("languages") or wanted or detect_languages(root))
+    report.insert(0, f"Languages: {', '.join(langs)}")
     if "python" in langs:
         report += setup_python(root)
         note = ensure_pytest_pythonpath(root)
@@ -919,13 +1135,14 @@ def cmd_setup(root: Path) -> int:
             report.append(note)
         ensure_gitignore(root, [".venv/", ".bioinfo/state.tmp"])
     if "r" in langs:
-        report.append(check_tool("R testthat", ["Rscript", "-e", "library(testthat)"]))
-        report.append(check_tool("R lintr", ["Rscript", "-e", "library(lintr)"])
-                      + " (install with: Rscript -e \"install.packages(c('testthat', "
-                        "'lintr'))\", or renv::install())")
+        report += setup_r(root)
     if "nextflow" in langs:
-        report.append(check_tool("Nextflow", ["nextflow", "-version"]))
-        report.append(check_tool("nf-test", ["nf-test", "version"]))
+        nf = [check_tool("Nextflow", ["nextflow", "-version"]),
+              check_tool("nf-test", ["nf-test", "version"])]
+        if any("not found" in r or r.endswith("failed.") for r in nf):
+            nf.append("Install Java, Nextflow and nf-test without sudo with the plugin installer "
+                      "option --with-nextflow (macOS, Linux, WSL2; see docs/install-tools.md).")
+        report += nf
     if (root / STATE_DIR / CONFIG_FILE).exists() and "python" in langs \
             and point_config_at_venv(root):
         journal(root, "setup: config.json now uses the project .venv tools")
@@ -1022,8 +1239,8 @@ def cmd_test(root: Path, full: bool = False) -> int:
         print("No test command configured in .bioinfo/config.json.")
         return 2
     started = now_iso()
-    code, out = run_cmds(root, test_cmds, timeout)
-    test_code, test_out = code, out
+    code, out, each = run_cmds_each(root, test_cmds, timeout)
+    test_code = code
     extra: List[str] = []
     if full:
         extra = list(cfg.get("lint_cmds", [])) + list(cfg.get("type_cmds", []))
@@ -1064,7 +1281,7 @@ def cmd_test(root: Path, full: bool = False) -> int:
             print("\n[bioinfo] WARNING: tests already pass in the RED phase. Either they test "
                   "nothing new or the code already exists. Fix them so they fail for the "
                   "right reason.")
-        elif looks_like_no_tests(test_code, test_out):
+        elif not valid_red(each):
             print("\n[bioinfo] This is not a valid RED (no test ran, or a tool is missing). "
                   "Fix the environment or the tests.")
         else:
@@ -1160,7 +1377,7 @@ def dispatch(argv: List[str]) -> int:
             return 2
         return cmd_init(" ".join(args), Path.cwd().resolve())
     if cmd == "setup":
-        return cmd_setup(find_root() or Path.cwd().resolve())
+        return cmd_setup(find_root() or Path.cwd().resolve(), args)
     root = find_root()
     if root is None:
         print("Bioinfo mode is not active here (no .bioinfo/state.json). Run `init`.")

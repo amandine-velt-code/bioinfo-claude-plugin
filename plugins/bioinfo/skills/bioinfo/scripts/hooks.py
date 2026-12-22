@@ -468,16 +468,20 @@ def prompt(event: Dict[str, Any]) -> None:
         return
     text = event.get("prompt", "") or ""
     msg = None
-    if APPROVE_RE.match(text):
-        msg = bs.record_user_event(root, "approve")
-    elif OVERRIDE_RE.match(text):
-        reason = OVERRIDE_RE.match(text).group(2).strip().splitlines()[0][:300]
-        msg = bs.record_user_event(root, "override", reason)
-    elif PAUSE_RE.match(text):
-        msg = bs.record_user_event(root, "pause")
-    elif RESUME_RE.match(text):
-        msg = bs.record_user_event(root, "resume")
-    elif NEAR_APPROVE_RE.match(text):
+    try:
+        if APPROVE_RE.match(text):
+            msg = bs.record_user_event(root, "approve")
+        elif OVERRIDE_RE.match(text):
+            reason = OVERRIDE_RE.match(text).group(2).strip().splitlines()[0][:300]
+            msg = bs.record_user_event(root, "override", reason)
+        elif PAUSE_RE.match(text):
+            msg = bs.record_user_event(root, "pause")
+        elif RESUME_RE.match(text):
+            msg = bs.record_user_event(root, "resume")
+    except bs.StateWriteError as e:
+        msg = (f"Your keyword could not be saved ({e}): nothing was recorded. Close what may "
+               "lock .bioinfo/ (or make it writable) and send it again.")
+    if msg is None and NEAR_APPROVE_RE.match(text):
         msg = ("Not recorded as an approval: to approve, start your message with the word "
                "“approved” (not a question).")
     ctx = []

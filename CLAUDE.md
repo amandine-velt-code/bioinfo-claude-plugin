@@ -41,6 +41,7 @@ plugins/bioinfo/
   evals/_fixtures/make_project.py      builds the toy project of each case
 tests/                                 plugin test suite (pytest)
 scripts/run-evals.sh                   runs the evals (smoke / full)
+docs/                                  user and developer guides (install-tools.md…)
 ```
 
 State of a user project lives in `<project>/.bioinfo/` (`state.json`, `config.json`,

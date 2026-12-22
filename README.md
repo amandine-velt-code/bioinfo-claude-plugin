@@ -40,6 +40,12 @@ It checks that Claude Code, Python ≥ 3.9 and `uv` are available, then installs
 curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash -s -- --with-uv
 ```
 
+**Tools for R and Nextflow projects** can be installed by the same script, on macOS, Linux and Windows: `--with-r` (R, testthat, lintr) and `--with-nextflow` (Java, Nextflow, nf-test, in your home folder). `--tools-only` skips the plugin, `--dry-run` shows what would be done. See [docs/install-tools.md](docs/install-tools.md).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash -s -- --with-uv --with-r
+```
+
 ### Option 2 — from inside Claude Code
 
 ```
@@ -70,7 +76,8 @@ If no usable Python is found, Claude Code shows a warning at the start of the se
    - If your project does not pin a Python version, it pins **Python 3.12** (`.python-version`); uv downloads it if needed. An existing pin is respected.
    - If your project has a `pyproject.toml`, the tools are added with `uv add --dev` and locked in `uv.lock`, so the environment is reproducible.
    - Otherwise they are installed with `uv venv` + `uv pip install`.
-   - For R and Nextflow projects, it checks `testthat`, `lintr`, `nextflow` and `nf-test` and tells you what is missing.
+   - It detects the languages of the project (Python, R, Nextflow) wherever the code lives (`R/`, `scripts/`, `.Rmd`, `renv.lock`…) and configures the matching test commands: `pytest`, `testthat` (R packages are installed with renv when the project uses it), `nf-test`. On Windows it finds R even when R is not on `PATH`.
+   - When a tool such as R or Nextflow is missing, it tells you how to install it ([docs/install-tools.md](docs/install-tools.md)).
    - It never touches your global Python or conda base environment.
 3. Run **`/bioinfo`** and describe the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
 4. Claude creates a `.bioinfo/` folder and starts with the specification. At each key step it shows you what to approve: reply starting with **approved**.

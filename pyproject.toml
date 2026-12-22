@@ -16,4 +16,7 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["windows_only: behaviour that only exists on native Windows"]
+markers = [
+  "windows_only: behaviour that only exists on native Windows",
+  "needs_r: needs Rscript with the testthat package (run in the R CI job)",
+]
