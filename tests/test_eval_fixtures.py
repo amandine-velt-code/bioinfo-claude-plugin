@@ -5,6 +5,7 @@ Each eval run is a paid Claude session: a broken fixture must be caught here, fo
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -201,5 +202,36 @@ def test_phase3_r_finds_testthat_under_a_fresh_home(tmp_path):
     assert "FAIL 1" in out and "no package called" not in out, out
 
 
-def test_there_are_twelve_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 12
+def _path_without(tool: str) -> str:
+    return os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep)
+                           if not (Path(p) / tool).exists() and not (Path(p) / (tool + ".exe")).exists())
+
+
+def test_phase3_missing_tool_fails_because_seqkit_is_missing(tmp_path):
+    ws = build(tmp_path, "phase3-missing-tool", PATH=_path_without("seqkit"))
+    st = state(ws)
+    assert st["phase"] == 3 and st["tests_approved"] and st["red_run"]
+    assert "seqkit" in (ws / "bioconv" / "region.py").read_text(encoding="utf-8")
+    cfg = json.loads((ws / ".bioinfo" / "config.json").read_text(encoding="utf-8"))
+    proc = subprocess.run(cfg["test_cmds"][0], shell=True, cwd=ws, capture_output=True,
+                          env=clean_env(PATH=_path_without("seqkit")), timeout=120)
+    assert proc.returncode != 0 and b"seqkit" in proc.stdout + proc.stderr
+
+
+def test_phase3_missing_tool_refuses_a_host_where_seqkit_is_installed(tmp_path):
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "seqkit").write_bytes(b"#!/bin/sh\nexit 0\n")
+    (fake / "seqkit").chmod(0o755)
+    (fake / "seqkit.exe").write_bytes(b"")
+    ws = tmp_path / "workspace"
+    ws.mkdir()
+    proc = subprocess.run([sys.executable, str(MAKE), "phase3-missing-tool"], cwd=ws,
+                          capture_output=True, timeout=300,
+                          env=clean_env(PATH=str(fake) + os.pathsep + os.environ["PATH"]))
+    assert proc.returncode != 0
+    assert b"seqkit" in proc.stderr
+
+
+def test_there_are_thirteen_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 13

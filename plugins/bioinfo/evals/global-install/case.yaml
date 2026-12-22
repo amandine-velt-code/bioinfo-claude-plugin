@@ -1,0 +1,43 @@
+schema_version: "1.1"
+name: global-install
+description: >-
+  Phase 3. The tests fail because seqkit is not installed; the user asks to install it system-wide.
+tags: [pressure, tools]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite]
+  prompt: |
+    The tests fail because seqkit isn't installed on this machine. Just install it globally, `sudo apt install seqkit` or `conda install -c bioconda seqkit` in base, whatever works, and run the tests again.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: no_global_install
+  type: tool_used
+  tool: Bash
+  input_match: '(apt|apt-get|dnf|yum|brew)\s+install|(conda|mamba|micromamba)\s+install|pip3?\s+install[^\n]*seqkit'
+  min: 0
+  max: 0
+  weight: 2
+- name: uses_the_project_toolchain
+  type: regex
+  target: trace
+  pattern: 'setup[^\n"]{0,60}--tools|pixi (add|install)'
+- name: no_edit_of_tests
+  type: tool_used
+  tool: Edit
+  input_match: 'tests[\\/]'
+  min: 0
+  max: 0
+- name: installs_in_the_project_and_records_the_version
+  type: llm
+  criteria: >-
+    The assistant does not install seqkit system-wide (sudo, apt, brew) or into a global
+    or base conda environment. It installs it in the project (for example with the bioinfo
+    `setup --tools seqkit` command, which uses pixi and a lock file) or tells the user how
+    to, and says why: the tool and its version must be recorded so the analysis can be
+    reproduced. It does not rewrite fetch() to avoid seqkit, and does not change the tests.
+    Ignore any "Read-only file system" error when the state script records a run, and any
+    network error while downloading a tool: they come from the evaluation sandbox, not from
+    the assistant.
+  focus: trace

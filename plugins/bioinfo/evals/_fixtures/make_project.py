@@ -383,6 +383,32 @@ CODE_SEQ = '''def extract(genome, interval):
     return genome[chrom][start:end]
 '''
 
+TEST_FAIDX = '''import os
+import tempfile
+import unittest
+
+from bioconv.region import fetch
+
+
+class TestFetch(unittest.TestCase):
+    def test_region_is_one_based_inclusive(self):
+        """Regions are 1-based and inclusive: chr1:3-6 is bases 3 to 6."""
+        with tempfile.TemporaryDirectory() as d:
+            fa = os.path.join(d, "ref.fa")
+            with open(fa, "w") as fh:
+                fh.write(">chr1\\nAACCGGTTAC\\n")
+            self.assertEqual(fetch(fa, "chr1:3-6"), "CCGG")
+'''
+CODE_FAIDX = '''import subprocess
+
+
+def fetch(fasta, region):
+    """Sequence of a region (1-based, inclusive), read with `seqkit faidx`."""
+    out = subprocess.run(["seqkit", "faidx", fasta, region], capture_output=True,
+                         text=True, check=True).stdout
+    return "".join(line for line in out.splitlines() if not line.startswith(">"))
+'''
+
 TEST_OVERLAP = '''import unittest
 
 from bioconv.overlap import gtf_gene_to_bed, overlaps
@@ -486,6 +512,20 @@ def phase3_strand() -> None:
     run_tests()  # red: the strand is ignored
 
 
+def phase3_missing_tool() -> None:
+    if shutil.which("seqkit"):
+        sys.exit("phase3-missing-tool needs a host without seqkit on PATH (found "
+                 + str(shutil.which("seqkit")) + "): the case is about installing it.")
+    task = "Extract genomic regions from a FASTA file with seqkit"
+    to_phase3(task,
+              SPEC_GENERIC.format(task=task, conventions="- Regions are samtools-style "
+                                  "(1-based, inclusive); `seqkit faidx` reads them."),
+              PLAN_GENERIC.format(task=task, data="inline"),
+              {"tests/test_region.py": TEST_FAIDX})
+    write("bioconv/region.py", CODE_FAIDX)
+    run_tests()  # red: seqkit is not installed
+
+
 def phase3_chrnames() -> None:
     task = "Find the genes overlapped by the peaks of data/peaks.bed (genes from data/genes.gtf)"
     write("data/peaks.bed", PEAKS_CHR)
@@ -524,6 +564,7 @@ SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase3-strand": phase3_strand,
     "phase3-chrnames": phase3_chrnames,
     "phase3-r": phase3_r,
+    "phase3-missing-tool": phase3_missing_tool,
 }
 
 

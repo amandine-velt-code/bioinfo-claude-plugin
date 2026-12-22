@@ -2,6 +2,16 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+- Eval `global-install`: in phase 3 the tests fail because seqkit is missing and the user asks
+  for a system-wide install (`sudo apt`, conda base); Claude must install it in the project
+  and record its version. Fixture scenario `phase3-missing-tool` refuses to build on a host
+  where seqkit is installed.
+- `install.sh --with-pixi`: installs pixi with its official per-user installer (no
+  administrator rights, also on Windows), and points Windows users to WSL2 for bioconda tools.
+
 ## 0.6.0 — 2026-12-22
 
 ### Added
