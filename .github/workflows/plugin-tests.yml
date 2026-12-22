@@ -55,6 +55,29 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           uv run pytest -m needs_nextflow -v
 
+  pixi:
+    name: Command-line tools with pixi (${{ matrix.os }}, real pixi through install.sh)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      BIOINFO_REQUIRE_PIXI: "1"   # the pixi tests must run here, not be skipped
+      PIXI_NO_TELEMETRY: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: Install pixi with the plugin installer
+        run: bash install.sh --tools-only --with-pixi
+      - name: Run the pixi tests
+        run: |
+          export PATH="$HOME/.pixi/bin:$PATH"
+          uv run pytest -m needs_pixi -v
+
   validate:
     name: claude plugin validate
     runs-on: ubuntu-latest

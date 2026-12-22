@@ -2,7 +2,7 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 0.7.0 — 2026-12-22
 
 ### Added
 - Eval `global-install`: in phase 3 the tests fail because seqkit is missing and the user asks
@@ -11,6 +11,21 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   where seqkit is installed.
 - `install.sh --with-pixi`: installs pixi with its official per-user installer (no
   administrator rights, also on Windows), and points Windows users to WSL2 for bioconda tools.
+- `setup --tools samtools=1.21 ...`: command-line tools installed in the project with pixi
+  (`pixi.toml`, channels conda-forge then bioconda, platforms host + linux-64, environment in
+  `.pixi/`, builds locked in `pixi.lock`) and listed in `config.json` (`cli_tools`). A plain
+  `setup` reinstalls them.
+- `test` and `check` run with the project's pixi environment active (`pixi shell-hook`, or its
+  `bin` folders first on `PATH`).
+- Gates: from phase 2, every listed tool must be installed in the project; in phase 6 it must
+  be locked in an up-to-date `pixi.lock` and its version written in `REPRO.md`.
+- Hook: system-wide installs are blocked (`sudo apt/dnf`, `brew`, `winget`, `choco`,
+  `conda`/`mamba install` outside the project, `pip install` outside `.venv` or `--user`,
+  `uv pip install --system`, `uv tool install`, `pipx install`), except when paused.
+- CI: a `pixi` job runs the tests marked `needs_pixi` with the real pixi.
+
+### Changed
+- `.pixi/` is never scanned as code.
 
 ## 0.6.0 — 2026-12-22
 

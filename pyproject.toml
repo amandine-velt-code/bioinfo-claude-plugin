@@ -20,4 +20,5 @@ markers = [
   "windows_only: behaviour that only exists on native Windows",
   "needs_r: needs Rscript with the testthat package (run in the R CI job)",
   "needs_nextflow: needs nextflow and nf-test (run in the Nextflow CI job)",
+  "needs_pixi: needs pixi and network access to conda-forge (run in the pixi CI job)",
 ]

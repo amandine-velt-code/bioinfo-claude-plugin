@@ -119,3 +119,58 @@ def test_powershell_deleting_approved_tests_is_blocked(project: Project, cmd: st
 def test_rm_of_other_file_next_to_a_test_run_is_allowed(project: Project):
     project.to_phase(3)
     assert project.bash("rm -f out.txt; pytest tests/test_a.py").code == 0
+
+
+# ------------------------------------------------------------------ system-wide installs
+@pytest.mark.parametrize("cmd", [
+    "sudo apt install samtools",
+    "sudo -n apt-get install -y bedtools",
+    "apt install seqkit",
+    "cd /tmp && sudo dnf install R",
+    "brew install samtools",
+    "conda install -c bioconda samtools",
+    "mamba install -y samtools",
+    "conda create -n tools samtools",
+    "pip install pysam",
+    "pip3 install --user pysam",
+    "python -m pip install pysam",
+    "python3 -m pip install -U pysam",
+    ".venv/bin/pip install --user pysam",
+    "uv pip install --system pysam",
+    "uv tool install snakemake",
+    "pipx install snakemake",
+    "choco install r",
+])
+def test_system_wide_installs_are_blocked(project: Project, cmd: str):
+    res = project.bash(cmd)
+    assert res.blocked, cmd
+    assert "setup --tools" in res.err, res
+
+
+def test_powershell_winget_install_is_blocked(project: Project):
+    assert project.powershell("winget install --id RProject.R -e").blocked
+
+
+@pytest.mark.parametrize("cmd", [
+    "pixi add samtools",
+    "uv add --dev pysam",
+    "uv pip install pysam",
+    ".venv/bin/pip install pysam",
+    ".venv/bin/python -m pip install pysam",
+    r".venv\Scripts\python.exe -m pip install pysam",
+    "conda install -p ./env samtools",
+    "pip list",
+    "pip show pysam",
+    "apt list --installed",
+    "brew info samtools",
+    "conda list",
+    "grep -n 'pip install' README.md",
+    f"python3 {STATE} setup --tools samtools=1.21 bedtools",
+])
+def test_project_installs_and_queries_are_allowed(project: Project, cmd: str):
+    assert project.bash(cmd).code == 0, (cmd, project.bash(cmd))
+
+
+def test_system_wide_installs_are_allowed_when_paused(project: Project):
+    project.prompt("bioinfo pause")
+    assert project.bash("sudo apt install samtools").code == 0

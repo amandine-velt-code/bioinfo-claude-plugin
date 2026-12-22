@@ -377,6 +377,71 @@ def is_state_script_call(cmd: str) -> bool:
     return REST_RE.fullmatch(m.group("rest")) is not None
 
 
+
+# --------------------------------------------------------------------------
+# System-wide installs (the project must record its tools and their versions)
+# --------------------------------------------------------------------------
+SYSTEM_PKG_MANAGERS = {"apt", "apt-get", "aptitude", "dnf", "yum", "zypper", "brew", "port",
+                       "snap", "choco", "winget", "scoop"}
+CONDA_LIKE = {"conda", "mamba", "micromamba"}
+PIP_RE = re.compile(r"^pip[\d.]*(?:\.exe)?$")
+PY_RE = re.compile(r"^(?:python[\d.]*|py)(?:\.exe)?$")
+SUDO_OPTS_WITH_VALUE = {"-u", "-g", "-h", "-p", "-C", "-T", "-r", "-t", "-U"}
+
+
+def _in_project_env(word: str) -> bool:
+    """Interpreter or pip of the project .venv (relative path, or one inside .venv)."""
+    w = word.replace("\\", "/")
+    return ".venv/" in w or w.startswith("venv/")
+
+
+def _local_prefix(value: str) -> bool:
+    v = value.replace("\\", "/")
+    return bool(v) and not v.startswith(("/", "~", "$")) and not re.match(r"^[A-Za-z]:", v) \
+        and ".." not in v.split("/")
+
+
+def global_install(w: List[str]) -> bool:
+    """True if this command segment installs software outside the project."""
+    while w and _cmd_name(w[0]) in {"sudo", "doas"}:
+        rest = w[1:]
+        while rest and rest[0].startswith("-"):
+            rest = rest[2:] if rest[0] in SUDO_OPTS_WITH_VALUE else rest[1:]
+        w = rest
+    if not w:
+        return False
+    name, args = _cmd_name(w[0]), [a for a in w[1:]]
+    sub = next((a for a in args if not a.startswith("-")), "")
+    if name in SYSTEM_PKG_MANAGERS:
+        return sub in {"install", "reinstall"}
+    if name == "pacman":
+        return any(re.match(r"^-S[a-z]*$", a) for a in args)
+    if name == "apk":
+        return sub == "add"
+    if name in CONDA_LIKE:
+        if sub == "env":
+            subs = [a for a in args if not a.startswith("-")]
+            sub = subs[1] if len(subs) > 1 else ""
+        if sub not in {"install", "create", "update"}:
+            return False
+        opts = _options_and_positionals(args, {"-p", "--prefix", "-n", "--name", "-c",
+                                               "--channel", "-f", "--file"})[0]
+        prefix = opts.get("-p") or opts.get("--prefix") or ""
+        return not _local_prefix(prefix)
+    if name == "pipx":
+        return sub == "install"
+    if name == "uv":
+        if args[:2] == ["tool", "install"]:
+            return True
+        return args[:2] == ["pip", "install"] and "--system" in args
+    if PIP_RE.match(name) or (PY_RE.match(name) and args[:2] == ["-m", "pip"]):
+        rest = args[2:] if not PIP_RE.match(name) else args
+        if not rest or rest[0] != "install":
+            return False
+        return not _in_project_env(w[0]) or "--user" in rest \
+            or "--break-system-packages" in rest
+    return False
+
 # --------------------------------------------------------------------------
 def contains_tests(root: Path, path: Path, limit: int = 5000) -> Optional[Path]:
     """`path` if it is a test file, or the first test file below it if it is a directory."""
@@ -432,11 +497,21 @@ def pre_bash(event: Dict[str, Any]) -> None:
     if state.get("paused"):
         return
 
-    # 4. Shell writes to code, depending on the phase.
+    # 4. No system-wide install: tools go in the project, with their versions recorded.
+    for w in segments(cmd):
+        if global_install(w):
+            block(f"system-wide install refused (`{' '.join(w)}`): the project must record its "
+                  "tools and their versions to be reproducible. Command-line tools (samtools, "
+                  f"bedtools...): `{bs.script_cmd()} setup --tools samtools=1.21` (pixi, "
+                  "conda-forge and bioconda, locked in pixi.lock). Python packages: "
+                  f"`{bs.script_cmd()} setup` or `uv add --dev <package>` (project .venv). If "
+                  "the user wants a system install, they run it themselves.")
+
+    # 5. Shell writes to code, depending on the phase.
     for raw in targets:
         check_target(root, state, resolve(root, event, raw), "shell command")
 
-    # 5. Deleting or moving away approved tests.
+    # 6. Deleting or moving away approved tests.
     if phase >= 3:
         for raw in shell_removals(cmd, powershell):
             hit = contains_tests(root, resolve(root, event, raw))
@@ -445,7 +520,7 @@ def pre_bash(event: Dict[str, Any]) -> None:
                       "forbidden. Explain to the user why it would be wrong; the decision is "
                       "theirs.")
 
-    # 6. Commit: checks must be green and up to date.
+    # 7. Commit: checks must be green and up to date.
     if re.search(r"\bgit\s+commit\b", cmd) and phase >= 3:
         key, label = ("last_test", "test") if phase == 3 else ("last_check", "check")
         if not bs.run_is_current(root, state, key):

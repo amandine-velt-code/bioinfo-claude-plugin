@@ -40,7 +40,7 @@ It checks that Claude Code, Python ≥ 3.9 and `uv` are available, then installs
 curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash -s -- --with-uv
 ```
 
-**Tools for R and Nextflow projects** can be installed by the same script, on macOS, Linux and Windows: `--with-r` (R, testthat, lintr) and `--with-nextflow` (Java, Nextflow, nf-test, in your home folder). `--tools-only` skips the plugin, `--dry-run` shows what would be done. See [docs/install-tools.md](docs/install-tools.md).
+**Tools for R and Nextflow projects** can be installed by the same script, on macOS, Linux and Windows: `--with-r` (R, testthat, lintr) `--with-nextflow` (Java, Nextflow, nf-test, in your home folder) and `--with-pixi` ([pixi](https://pixi.sh), which installs command-line tools such as samtools in each project). `--tools-only` skips the plugin, `--dry-run` shows what would be done. See [docs/install-tools.md](docs/install-tools.md).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/bioinfo-claude-plugin/main/install.sh | bash -s -- --with-uv --with-r
@@ -78,6 +78,7 @@ If no usable Python is found, Claude Code shows a warning at the start of the se
    - Otherwise they are installed with `uv venv` + `uv pip install`.
    - It detects the languages of the project (Python, R, Snakemake, Nextflow) wherever the code lives (`R/`, `scripts/`, `.Rmd`, `renv.lock`, `workflow/Snakefile`…) and configures the matching test commands: `pytest`, `testthat` (R packages are installed with renv when the project uses it), `snakemake --lint` with the rule unit tests of `.tests/`, `nf-test test .` (where `nextflow.config` and `conf/` count as code). On Windows it finds R even when R is not on `PATH`.
    - When a tool such as R or Nextflow is missing, it tells you how to install it ([docs/install-tools.md](docs/install-tools.md)).
+   - Command-line tools (samtools, bedtools, seqkit…) go in the project too: `setup --tools samtools=1.21` installs them from conda-forge and bioconda with **pixi**, locks the exact builds in `pixi.lock`, and the tests then find them. Before delivery, the gate checks that each tool is locked and that its version is written in `REPRO.md`.
    - It never touches your global Python or conda base environment.
 3. Run **`/bioinfo`** and describe the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
 4. Claude creates a `.bioinfo/` folder and starts with the specification. At each key step it shows you what to approve: reply starting with **approved**.
@@ -150,6 +151,7 @@ Claude Code hooks **block** the following actions (and tell Claude what to do in
 - editing the state file or forging an approval;
 - changing the test, lint or type-check commands after scoping (`/bioinfo:setup` may only point them at the project environment);
 - deleting or moving away an approved test (`rm`, `git rm`, `mv`, `Remove-Item`…);
+- installing software system-wide (`sudo apt install`, `brew install`, `conda install` in base, `pip install` outside `.venv`, `winget install`…): tools are installed in the project so their versions are recorded (`setup --tools`, `uv add`);
 - `git commit --no-verify`, or committing while tests are not green and up to date;
 - handing back to you after editing code without re-running the tests;
 - finishing a task without up-to-date developer docs, decision log and HTML report.
@@ -165,7 +167,7 @@ These rules only apply to Claude: you always stay in control of your files.
 | Component | Role |
 |---|---|
 | `bioinfo` | Coordinator: runs the phases and calls the other skills at the right time |
-| `setup` | Creates the project environment with uv (Python tools, Snakemake) and checks R / Nextflow tooling |
+| `setup` | Creates the project environment with uv (Python tools, Snakemake), installs command-line tools with pixi (`--tools`) and checks R / Nextflow tooling |
 | `bioinfo-spec` | Writing the specification (phase 0) |
 | `bioinfo-tests-first` | Test-first development for bioinformatics: trap-laden reference data, pytest, testthat, hypothesis, nf-test |
 | `bioinfo-data-contracts` | Data validation at boundaries (pandera, pydantic, `stopifnot`, nf-schema) |

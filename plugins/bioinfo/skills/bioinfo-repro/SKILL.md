@@ -13,6 +13,7 @@ The templates mentioned are in the plugin's `templates/` folder (`../../template
 
 **Environment**
 - Python: `uv` with `uv.lock` committed (the `setup` skill already uses `uv add --dev` when the project has a `pyproject.toml`); otherwise `pixi.lock` or a conda `environment.yml` with pinned versions. No unrecorded `pip install`.
+- Command-line tools (samtools, bedtools…): installed with `STATE setup --tools`, locked in `pixi.lock` (committed), one line per tool with its exact version in REPRO.md (e.g. `samtools 1.21 (bioconda, pixi.lock)`). The phase 6 gate checks all three.
 - R: `renv` with `renv.lock` committed; R version recorded; Bioconductor release recorded.
 - Containers: images pinned by version **and** preferably by digest (`@sha256:`), never `:latest`. Prefer versioned BioContainers / Seqera Containers images.
 - Nextflow: minimum version in `manifest.nextflowVersion`, profiles (`slurm`, `apptainer`/`singularity`, `test`), `params` documented in `nextflow_schema.json`.

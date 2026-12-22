@@ -13,6 +13,10 @@ Commands (run from the project root):
                       nextflow): given explicitly in
                       phase 0 they set the commands of .bioinfo/config.json; otherwise, or
                       after phase 0, missing languages are only ever added.
+    setup --tools <spec ...>
+                      install command-line tools (samtools=1.21, bedtools...) in the project
+                      with pixi (conda-forge, bioconda; locked in pixi.lock) and list them in
+                      config.json; without specs, reinstall the listed ones
     new "<task>"      archive the finished (or abandoned by override) task and start a new one
     status            show the current phase and what is missing to move on
     test              run the test commands and record the result
@@ -36,6 +40,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -87,7 +92,7 @@ DEFAULT_IGNORE_DIRS = {
     ".git", STATE_DIR, "work", "results", ".nextflow", "node_modules", ".venv",
     "venv", "env", "__pycache__", ".snakemake", "renv", ".mypy_cache",
     ".ruff_cache", ".pytest_cache", "site-packages", "build", "dist", ".tox",
-    ".nf-test", "data", "raw", "output", "outputs",
+    ".nf-test", "data", "raw", "output", "outputs", ".pixi",
 }
 CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".hypothesis",
               ".nf-test", ".Rproj.user"}
@@ -715,6 +720,40 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
                         f"{label} code found ({language_example(root, lang)}) but "
                         f".bioinfo/config.json does not test {label}: run `setup` to add its "
                         "test commands.")
+    tools = list(load_config(root).get("cli_tools", [])) if phase >= 2 else []
+    if tools:
+        versions = cli_tool_versions(root)
+        absent = [t for t in tools if t not in versions]
+        if absent:
+            problems.append("Command-line tool(s) listed in .bioinfo/config.json but not "
+                            f"installed in the project environment (.pixi): {', '.join(absent)}. "
+                            "Run `setup --tools` to install them.")
+        if phase == 6:
+            lock = root / "pixi.lock"
+            lock_text = lock.read_text(encoding="utf-8", errors="replace") if lock.is_file() else ""
+            unlocked = [t for t in tools if not re.search(rf"/{re.escape(t)}-\d", lock_text)]
+            if unlocked:
+                problems.append("pixi.lock is missing or does not lock " + ", ".join(unlocked)
+                                + ": run `setup --tools` (or `pixi lock`) so the exact builds "
+                                "are recorded.")
+            elif (root / "pixi.toml").is_file() and pixi_exe():
+                try:
+                    stale = subprocess.run([str(pixi_exe()), "lock", "--check"], cwd=root,
+                                           capture_output=True, timeout=120).returncode != 0
+                except (OSError, subprocess.SubprocessError):
+                    stale = False
+                if stale:
+                    problems.append("pixi.lock is not up to date with pixi.toml: run `pixi lock` "
+                                    "(or `setup --tools`).")
+            repro = doc_path(root, "REPRO.md")
+            repro_text = repro.read_text(encoding="utf-8", errors="replace") \
+                if repro.is_file() else ""
+            unrecorded = [f"{t} {v}" for t, v in versions.items()
+                          if not re.search(rf"\b{re.escape(t)}\b[^\n]*?{re.escape(v)}",
+                                           repro_text, re.IGNORECASE)]
+            if unrecorded:
+                problems.append("REPRO.md does not record the installed version of: "
+                                + ", ".join(unrecorded) + " (tool and version on one line).")
     if phase == 5:
         dec = doc_path(root, "DECISIONS.md")
         dec_text = re.sub(r"<!--.*?-->", "", dec.read_text(encoding="utf-8", errors="replace"),
@@ -792,6 +831,133 @@ def migrate_v1(root: Path, old: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------
+# Command-line tools of the project (pixi: conda-forge, then bioconda)
+# --------------------------------------------------------------------------
+PIXI_ENV = Path(".pixi") / "envs" / "default"
+PIXI_CHANNELS = ("conda-forge", "bioconda")
+
+
+def pixi_exe() -> Optional[str]:
+    """pixi on PATH, or where its installer puts it ($PIXI_HOME/bin, default ~/.pixi/bin):
+    a terminal opened before the installation does not have it on PATH yet."""
+    found = shutil.which("pixi")
+    if found:
+        return found
+    home = Path(os.environ.get("PIXI_HOME") or Path.home() / ".pixi")
+    for name in ("pixi.exe", "pixi") if os.name == "nt" else ("pixi",):
+        if (home / "bin" / name).is_file():
+            return str(home / "bin" / name)
+    return None
+
+
+def host_platform() -> str:
+    machine = platform.machine().lower()
+    arm = machine in ("arm64", "aarch64")
+    if sys.platform == "darwin":
+        return "osx-arm64" if arm else "osx-64"
+    if os.name == "nt":
+        return "win-arm64" if arm else "win-64"
+    return "linux-aarch64" if arm else "linux-64"
+
+
+def tool_name(spec: str) -> str:
+    """Package name of a conda spec: samtools=1.21, bedtools>=2.31, bioconda::seqkit."""
+    return re.split(r"[=<>!~ \[]", spec.split("::")[-1], maxsplit=1)[0].strip().lower()
+
+
+def cli_tool_versions(root: Path) -> Dict[str, str]:
+    """Installed version of each listed tool, read from the environment's conda-meta."""
+    meta = root / PIXI_ENV / "conda-meta"
+    versions: Dict[str, str] = {}
+    for name in load_config(root).get("cli_tools", []) if (root / STATE_DIR).is_dir() else []:
+        for f in sorted(meta.glob(f"{name}-*.json")) if meta.is_dir() else []:
+            try:
+                data = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if data.get("name") == name:
+                versions[name] = str(data.get("version", "?"))
+    return versions
+
+
+def env_bin_dirs(prefix: Path) -> List[Path]:
+    if os.name == "nt":
+        return [prefix, prefix / "Library" / "mingw-w64" / "bin", prefix / "Library" / "usr" / "bin",
+                prefix / "Library" / "bin", prefix / "Scripts", prefix / "bin"]
+    return [prefix / "bin"]
+
+
+def tool_env(root: Path) -> Optional[Dict[str, str]]:
+    """Environment for test commands: the project's pixi environment activated (pixi
+    shell-hook), or at least its bin folders first on PATH. None without one."""
+    prefix = root / PIXI_ENV
+    if not prefix.is_dir():
+        return None
+    pixi = pixi_exe()
+    if pixi and (root / "pixi.toml").is_file():
+        try:
+            proc = subprocess.run([pixi, "shell-hook", "--json", "--frozen"], cwd=root,
+                                  capture_output=True, encoding="utf-8", errors="replace",
+                                  timeout=300)
+            if proc.returncode == 0:
+                variables = json.loads(proc.stdout).get("environment_variables") or {}
+                return {**os.environ, **{k: str(v) for k, v in variables.items()}}
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    dirs = [str(d) for d in env_bin_dirs(prefix) if d.is_dir()]
+    return {**os.environ, "PATH": os.pathsep.join(dirs + [os.environ.get("PATH", "")]),
+            "CONDA_PREFIX": str(prefix)}
+
+
+def setup_cli_tools(root: Path, specs: List[str]) -> List[str]:
+    """`setup --tools spec...`: list the tools in config.json and install them with pixi in
+    the project. Without specs: (re)install the listed ones from pixi.toml / pixi.lock."""
+    report: List[str] = []
+    names = [tool_name(s) for s in specs if tool_name(s)]
+    has_cfg = (root / STATE_DIR / CONFIG_FILE).exists()
+    if names and has_cfg:
+        cfg = load_config(root)
+        listed = sorted(set(cfg.get("cli_tools", [])) | set(names))
+        if listed != cfg.get("cli_tools"):
+            cfg["cli_tools"] = listed
+            save_config(root, cfg)
+    wanted = names or (load_config(root).get("cli_tools", []) if has_cfg else [])
+    if not wanted:
+        return ["Command-line tools: none listed. Add some with `setup --tools samtools=1.21 "
+                "bedtools` (conda-forge and bioconda packages)."]
+    pixi = pixi_exe()
+    if pixi is None:
+        return [f"Command-line tools ({', '.join(wanted)}): pixi not found. FAILED. Install it "
+                "with the plugin installer option --with-pixi (no administrator rights; see "
+                "docs/install-tools.md), then run `setup --tools` again."]
+    ensure_gitignore(root, [".pixi/"])
+    if not (root / "pixi.toml").is_file():
+        cmd = [pixi, "init"]
+        for ch in PIXI_CHANNELS:
+            cmd += ["--channel", ch]
+        for plat in dict.fromkeys([host_platform(), "linux-64"]):
+            cmd += ["--platform", plat]
+        code, _ = sh(cmd + ["--format", "pixi", "."], root)
+        if code != 0:
+            return report + ["pixi init FAILED (see the output above)."]
+        report.append("pixi workspace created (pixi.toml; channels conda-forge then bioconda; "
+                      f"platforms {', '.join(dict.fromkeys([host_platform(), 'linux-64']))}).")
+    code, out = sh([pixi, "add", *specs] if specs else [pixi, "install"], root)
+    if code != 0:
+        report.append(f"pixi {'add' if specs else 'install'} FAILED for "
+                      f"{', '.join(specs or wanted)} (see the output above).")
+        if os.name == "nt" and "no candidates" in out.lower():
+            report.append("bioconda publishes no native Windows builds: most bioinformatics "
+                          "tools only install inside WSL2 (see docs/install-tools.md).")
+        return report
+    versions = cli_tool_versions(root)
+    report.append("Command-line tools installed in the project (.pixi, locked in pixi.lock): "
+                  + ", ".join(f"{n} {versions.get(n, '?')}" for n in wanted)
+                  + ". Record these versions in REPRO.md.")
+    return report
+
+
+# --------------------------------------------------------------------------
 # Recorded command runs
 # --------------------------------------------------------------------------
 MISSING_TOOL_RE = re.compile(
@@ -829,9 +995,10 @@ def run_cmds_each(root: Path, cmds: List[str], timeout: int, junit: bool = False
     worst = 0
     chunks: List[str] = []
     each: List[Tuple[int, str]] = []
+    base = tool_env(root) if cmds else None
     for i, cmd in enumerate(cmds):
         run, extra = junit_request(cmd, i) if junit else (cmd, {})
-        env = {**os.environ, **extra} if extra else None
+        env = {**(base or os.environ), **extra} if (extra or base) else None
         try:
             proc = subprocess.run(run, shell=True, cwd=root, capture_output=True, env=env,
                                   encoding="utf-8", errors="replace", timeout=timeout)
@@ -921,8 +1088,9 @@ ALLOWED_NOW = {
        "in docs/dev/ (inputs, outputs, what it does, its tests). Log choices in DECISIONS.md.",
     4: "Fix lint/type/contract/documentation issues; run `check` again.",
     5: "Write .bioinfo/REVIEW.md (assumption audit, positive controls); complete DECISIONS.md.",
-    6: "Pin the environment, write .bioinfo/REPRO.md and .bioinfo/REPORT.md, run `report` "
-       "and `check`.",
+    6: "Pin the environment (uv.lock, renv.lock, pixi.lock for command-line tools), write "
+       ".bioinfo/REPRO.md (with each tool's version) and .bioinfo/REPORT.md, run `report` and "
+       "`check`.",
 }
 
 
@@ -1173,8 +1341,25 @@ def setup_r(root: Path) -> List[str]:
     return report
 
 
-def cmd_setup(root: Path, args: Optional[List[str]] = None) -> int:
-    args = [a.lower() for a in (args or [])]
+def cmd_setup(root: Path, args: Optional[List[str]] = None, tools_done: bool = False
+              ) -> int:
+    args = list(args or [])
+    if "--tools" in args:
+        i = args.index("--tools")
+        specs = args[i + 1:]
+        langs_args = args[:i]
+        report = setup_cli_tools(root, specs)
+        if langs_args:
+            code = cmd_setup(root, langs_args, tools_done=True)
+        else:
+            code = 0
+            if (root / STATE_DIR).exists():
+                journal(root, "setup --tools: " + " | ".join(report))
+            print("\n[bioinfo] Setup report:")
+            for line in report:
+                print(f"  - {line}")
+        return 1 if any("FAILED" in r for r in report) else code
+    args = [a.lower() for a in args]
     unknown = [a for a in args if a not in LANGUAGES]
     if unknown:
         print(f"Unknown language(s): {', '.join(unknown)}. Use: {', '.join(LANGUAGES)}.")
@@ -1200,6 +1385,8 @@ def cmd_setup(root: Path, args: Optional[List[str]] = None) -> int:
             nf.append("Install Java, Nextflow and nf-test without sudo with the plugin installer "
                       "option --with-nextflow (macOS, Linux, WSL2; see docs/install-tools.md).")
         report += nf
+    if cfg.get("cli_tools") and not tools_done:
+        report += setup_cli_tools(root, [])
     if (root / STATE_DIR / CONFIG_FILE).exists() and ("python" in langs or "snakemake" in langs) \
             and point_config_at_venv(root):
         journal(root, "setup: config.json now uses the project .venv tools")

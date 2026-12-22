@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(BASH is None, reason="bash not available")
 
 def run(*args: str, tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
     settings: Dict[str, str] = {
-        "BIOINFO_MISSING": "R java nextflow nf-test",
+        "BIOINFO_MISSING": "R java nextflow nf-test pixi",
         "BIOINFO_PROGRAM_FILES": str(tmp_path / "no-program-files"),
         "BIOINFO_TOOLS_DIR": str(tmp_path / "tools"),
         "BIOINFO_BIN_DIR": str(tmp_path / "bin"),
@@ -94,7 +94,8 @@ def test_help_lists_the_tool_options():
                           env=clean_env())
     text = proc.stdout.decode("utf-8", "replace")
     assert proc.returncode == 0
-    for opt in ("--with-uv", "--with-r", "--with-nextflow", "--tools-only", "--dry-run"):
+    for opt in ("--with-uv", "--with-r", "--with-nextflow", "--with-pixi", "--tools-only",
+                "--dry-run"):
         assert opt in text, (opt, text)
 
 
@@ -115,3 +116,33 @@ def test_nextflow_already_installed_is_kept(tmp_path):
                PATH=str(fake) + os.pathsep + os.environ.get("PATH", ""))
     assert "get.nextflow.io" not in proc.text, proc.text
     assert "get.nf-test.com" in proc.text, proc.text
+
+
+@pytest.mark.parametrize("os_name", ["linux", "macos"])
+def test_with_pixi_uses_the_official_installer_without_sudo(tmp_path, os_name):
+    proc = run("--with-pixi", tmp_path=tmp_path, BIOINFO_OS=os_name, BIOINFO_PKG_MANAGER="none")
+    assert proc.returncode == 0, proc.text
+    assert "https://pixi.sh/install.sh" in proc.text, proc.text
+    assert "sudo" not in proc.text, proc.text
+
+
+@pytest.mark.parametrize("manager", ["winget", "none"])
+def test_with_pixi_on_windows_needs_no_administrator_and_points_to_wsl(tmp_path, manager):
+    # winget's pixi package is an MSI that waits for an administrator prompt: use the
+    # official per-user installer instead.
+    proc = run("--with-pixi", tmp_path=tmp_path, BIOINFO_OS="windows", BIOINFO_PKG_MANAGER=manager)
+    assert proc.returncode == 0, proc.text
+    assert "https://pixi.sh/install.ps1" in proc.text, proc.text
+    assert "winget" not in proc.text, proc.text
+    assert "WSL" in proc.text and "bioconda" in proc.text, proc.text
+
+
+def test_pixi_already_installed_is_kept(tmp_path):
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "pixi").write_bytes(b"#!/bin/sh\necho 'pixi 0.40.0'\n")
+    (fake / "pixi").chmod(0o755)
+    proc = run("--with-pixi", tmp_path=tmp_path, BIOINFO_OS="linux", BIOINFO_PKG_MANAGER="apt",
+               BIOINFO_MISSING="java", PATH=str(fake) + os.pathsep + os.environ.get("PATH", ""))
+    assert proc.returncode == 0, proc.text
+    assert "pixi.sh/install" not in proc.text, proc.text

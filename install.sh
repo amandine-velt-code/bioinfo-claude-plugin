@@ -8,6 +8,8 @@
 #   --with-r          install R (if missing) and the R packages testthat and lintr
 #   --with-nextflow   install Java (if needed), Nextflow and nf-test in your home folder (not on native
 #                     Windows: run the installer inside WSL2)
+#   --with-pixi       install pixi, which /bioinfo:setup --tools uses to put command-line tools
+#                     (samtools, bedtools...) from conda-forge and bioconda in each project
 #   --tools-only      install only the tools asked for, not the plugin
 #   --dry-run         print the commands instead of running them
 #   -h, --help        show this help
@@ -18,16 +20,17 @@ set -euo pipefail
 REPO="amandine-velt-code/bioinfo-claude-plugin"
 PLUGIN="bioinfo"
 CRAN="https://cloud.r-project.org"
-WITH_UV=0 WITH_R=0 WITH_NF=0 TOOLS_ONLY=0 DRY=0
+WITH_UV=0 WITH_R=0 WITH_NF=0 WITH_PIXI=0 TOOLS_ONLY=0 DRY=0
 for arg in "$@"; do
   case "$arg" in
     --with-uv) WITH_UV=1 ;;
     --with-r) WITH_R=1 ;;
     --with-nextflow) WITH_NF=1 ;;
+    --with-pixi) WITH_PIXI=1 ;;
     --tools-only) TOOLS_ONLY=1 ;;
     --dry-run) DRY=1 ;;
     -h|--help)
-      if [ -f "$0" ]; then sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; else
+      if [ -f "$0" ]; then sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; else
         echo "See https://github.com/$REPO#installation"; fi
       exit 0 ;;
     *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
@@ -154,6 +157,24 @@ exec \"$TOOLS_DIR/$tool\" \"\$@\""
   ok "Installed:$todo in $TOOLS_DIR (launchers in $BIN_DIR)"
 }
 
+install_pixi() {
+  echo "pixi (per-project command-line tools from conda-forge and bioconda)"
+  if ! missing pixi && command -v pixi >/dev/null 2>&1; then
+    ok "pixi found ($(pixi --version 2>/dev/null | head -n1)): kept"
+  elif [ "$(os_name)" = windows ]; then
+    # Per-user installer: no administrator prompt (winget's package is an MSI that needs one).
+    run powershell -ExecutionPolicy ByPass -c "irm -useb https://pixi.sh/install.ps1 | iex"
+    ok "pixi installed in your home folder: open a new terminal so it is on your PATH"
+  else
+    run_sh "curl -fsSL https://pixi.sh/install.sh | sh"
+    ok "pixi installed in your home folder: open a new terminal so it is on your PATH"
+  fi
+  if [ "$(os_name)" = windows ]; then
+    warn "bioconda has no native Windows builds: for samtools, bedtools and most other"
+    warn "bioinformatics tools, work inside WSL2 (and run this installer there with --with-pixi)."
+  fi
+}
+
 if [ "$TOOLS_ONLY" -eq 0 ]; then
   echo "Installing the bioinfo plugin for Claude Code"
   command -v claude >/dev/null 2>&1 \
@@ -193,6 +214,7 @@ fi
 
 [ "$WITH_R" -eq 1 ] && install_r
 [ "$WITH_NF" -eq 1 ] && install_nextflow
+[ "$WITH_PIXI" -eq 1 ] && install_pixi
 
 if [ "$TOOLS_ONLY" -eq 0 ]; then
   run claude plugin install "$PLUGIN" --marketplace "$REPO" \
