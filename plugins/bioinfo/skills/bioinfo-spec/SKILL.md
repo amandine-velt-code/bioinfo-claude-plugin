@@ -9,7 +9,7 @@ Goal: no implicit scientific or technical decision stays in Claude's head. Every
 
 ## Method
 
-1. **Inspect before writing.** Actually look at the data (without modifying it): `head`, `zcat | head`, line counts, headers, `samtools view -H`, `bcftools view -h`, first lines of a GTF, chromosome names, sample sheet columns, `md5sum`. For a table: dimensions, types, NAs, duplicate IDs. Record what was observed and how.
+1. **Inspect before writing, then ask little.** Actually look at the data (without modifying it): `head`, `zcat | head`, line counts, headers, `samtools view -H`, `bcftools view -h`, first lines of a GTF, chromosome names, sample sheet columns, `md5sum`. For a table: dimensions, types, NAs, duplicate IDs. Record what was observed and how. Then run the intake of the coordinator ("Talking with the user"): state the observed facts, and ask only what the data cannot tell, at most 4 questions at a time, each with a recommended answer and its reason (AskUserQuestion when available). Wait for the answers before filling in SPEC.md, unless the user asks for the SPEC now: then fill it in at once with each recommended answer marked "ASSUMPTION TO CONFIRM", and ask the questions in the same message.
 2. **Fill in `.bioinfo/SPEC.md`** (template created by `init`), section by section. Every "TO FILL IN" must go: replace it with a value, or with "Not applicable — reason".
 3. **Separate verified from assumed.** Every convention has a source: "observed in file X", "stated by the user", or "ASSUMPTION TO CONFIRM". Assumptions are listed first in the approval summary.
 4. **Check `.bioinfo/config.json`**: test, lint and type commands suited to the project (Python/pytest, R/testthat, Nextflow/nf-test). If tools are missing, run the `setup` skill. Claude can edit this file only in phase 0; mention it in the summary.
@@ -22,7 +22,7 @@ Goal: no implicit scientific or technical decision stays in Claude's head. Every
    - **Machine learning**: split unit (patient, not sample), held-out test set, cross-validation scheme, every data-dependent step (normalisation, feature selection, tuning) fitted inside the training folds, metric, baseline to beat.
    For a confirmatory analysis or a non-trivial model, launch the `bioinfo-statistician` (or `bioinfo-ml-reviewer`) agent on the draft SPEC and the sample sheet before asking for approval, and show the user its remarks.
 6. **Measurable success criteria.** Not "the analysis works" but "on the test set, control genes X, Y, Z have log2FC > 1", "the output has exactly N samples", "the pipeline reproduces the counts of the previous version exactly".
-7. Ask for approval (see the coordinator), presenting the assumptions to confirm first. The approval freezes the statistical analysis plan.
+7. **Write PLAN.md too** (small steps, each with the test that proves it), so that one approval covers the scoping: present SPEC and PLAN together on one screen (decisions, assumptions to confirm first, the steps), and ask for approval (see the coordinator). The approval freezes the statistical analysis plan and the plan.
 
 ## Points to cover (when relevant)
 

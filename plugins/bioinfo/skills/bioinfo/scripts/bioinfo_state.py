@@ -637,8 +637,20 @@ def doc_path(root: Path, name: str) -> Path:
 
 
 def doc_approved(root: Path, state: Dict[str, Any], phase: int, name: str) -> bool:
-    entry = state.get("approvals", {}).get(str(phase))
-    return isinstance(entry, dict) and entry.get("docs", {}).get(name) == doc_digest(root, name)
+    """The document as it is now was approved in this phase (the plan may also have been
+    approved together with the SPEC, in phase 0)."""
+    phases = [phase] + ([0] if phase == 1 and name == "PLAN.md" else [])
+    for ph in phases:
+        entry = state.get("approvals", {}).get(str(ph))
+        if isinstance(entry, dict) and entry.get("docs", {}).get(name) == doc_digest(root, name):
+            return True
+    return False
+
+
+def doc_complete(root: Path, name: str) -> bool:
+    """Long enough and without placeholder (the test the gates apply)."""
+    p = doc_path(root, name)
+    return p.is_file() and p.stat().st_size >= 200 and PLACEHOLDER not in visible_text(p)
 
 
 REVIEW_AGENTS = ("bioinfo-reviewer", "bioinfo-statistician", "bioinfo-ml-reviewer")
@@ -1141,9 +1153,15 @@ def record_user_event(root: Path, kind: str, detail: str = "") -> str:
         name = APPROVED_DOC.get(phase)
         if name and doc_digest(root, name):
             entry["docs"][name] = doc_digest(root, name)
+        together = phase == 0 and doc_complete(root, "PLAN.md")
+        if together:
+            entry["docs"]["PLAN.md"] = doc_digest(root, "PLAN.md")
         state.setdefault("approvals", {})[str(phase)] = entry
         msg = f"Approval recorded for phase {phase} ({PHASES[phase]})."
-        if name:
+        if together:
+            msg += (" It covers `.bioinfo/SPEC.md` and `.bioinfo/PLAN.md` as they are now: "
+                    "the plan is approved together with the specification.")
+        elif name:
             msg += f" It covers `.bioinfo/{name}` as it is now."
         if 2 <= phase < DONE:
             surface = test_surface(root)
@@ -1173,12 +1191,19 @@ def record_user_event(root: Path, kind: str, detail: str = "") -> str:
 
 
 ALLOWED_NOW = {
-    0: "Write only .bioinfo/SPEC.md (and config.json); run `setup` if tools are missing. "
-       "No code, no tests.",
+    0: "Start with the intake: inspect the data, state what you observed, ask at most 4 "
+       "questions the data cannot answer, each with a recommended answer and its reason, and "
+       "wait for the answers, unless the user asks for the SPEC now: then write it with "
+       "each recommended answer marked ASSUMPTION TO CONFIRM and ask the questions in the "
+       "same message. Then write .bioinfo/SPEC.md (and config.json) and "
+       ".bioinfo/PLAN.md: one “approved” covers both together. Run `setup` if tools are "
+       "missing. No code, no tests.",
     1: "Write only .bioinfo/PLAN.md. No code, no tests.",
     2: "Write only tests and test data. No source code.",
     3: "Write the minimal code that makes the approved tests pass, then its developer doc "
-       "in docs/dev/ (inputs, outputs, what it does, its tests). Log choices in DECISIONS.md.",
+       "in docs/dev/ (inputs, outputs, what it does, its tests). Log each choice you make "
+       "yourself in .bioinfo/DECISIONS.md as you make it (one D<n> entry with its reason); "
+       "ask the user only about what changes a result.",
     4: "Fix lint/type/contract/documentation issues; run `check` again.",
     5: "Write .bioinfo/REVIEW.md (assumption audit, positive controls, independent reviews by "
        "the reviewer agents, a decision on each remark); complete DECISIONS.md.",
@@ -1706,6 +1731,12 @@ def cmd_advance(root: Path) -> int:
     state["phase"] = phase + 1
     save_state(root, state)
     journal(root, f"Phase {phase} → {phase + 1} ({PHASES[phase + 1]})")
+    if phase == 0 and not gate_problems(root, state):
+        state["phase"] = 2
+        save_state(root, state)
+        journal(root, "Phase 1 → 2: SPEC and PLAN were approved together in phase 0.")
+        print("[bioinfo] The plan was approved together with the specification: phase 1 "
+              "passed.")
     print(status_text(root))
     return 0
 

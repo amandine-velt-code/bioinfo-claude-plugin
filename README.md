@@ -81,7 +81,8 @@ If no usable Python is found, Claude Code shows a warning at the start of the se
    - Command-line tools (samtools, bedtools, seqkit…) go in the project too: `setup --tools samtools=1.21` installs them from conda-forge and bioconda with **pixi**, locks the exact builds in `pixi.lock`, and the tests then find them. Before delivery, the gate checks that each tool is locked and that its version is written in `REPRO.md`.
    - It never touches your global Python or conda base environment.
 3. Run **`/bioinfo`** and describe the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
-4. Claude creates a `.bioinfo/` folder and starts with the specification. At each key step it shows you what to approve: reply starting with **approved**.
+4. Claude creates a `.bioinfo/` folder and looks at your data first. It tells you what it observed (assembly, samples, replicates…) and asks only what the data cannot tell (reference level, thresholds, statistics…), a few questions at a time, each with a recommended answer. It then shows you the specification and the plan together: reply starting with **approved**.
+5. From there it works on its own and stops only for what changes a result (a duplicated gene, a sample to exclude, a threshold not in the spec); small technical choices are made for you and logged in `.bioinfo/DECISIONS.md`. You approve three times in all: the scoping (spec + plan), the tests, the scientific review.
 
 The guardrails are active **only** in projects that contain `.bioinfo/`. Everywhere else, Claude Code behaves normally.
 
@@ -93,8 +94,8 @@ The guardrails are active **only** in projects that contain `.bioinfo/`. Everywh
 
 | # | Phase | What Claude produces | To move on |
 |:-:|---|---|---|
-| 0 | **Scoping** | `.bioinfo/SPEC.md`: question, references (assembly, annotation), conventions (0/1-based, strand), design, statistical analysis plan (unit of replication, contrasts, tests, multiple testing, thresholds, ML validation), success criteria | Complete spec **+ your "approved"** |
-| 1 | **Plan** | `.bioinfo/PLAN.md`: small steps, each with its test | **Your "approved"** |
+| 0 | **Scoping** | A short intake (data inspected first, then a few questions with recommendations), then `.bioinfo/SPEC.md` (question, references, conventions, design, statistical analysis plan, success criteria) and `.bioinfo/PLAN.md` (small steps, each with its test) | Complete spec and plan **+ your "approved"** (one approval covers both) |
+| 1 | **Plan** | Only when the plan was not ready with the spec | **Your "approved"** |
 | 2 | **Tests first** | Tests + tiny reference datasets; the tests must fail | Failure observed (RED) **+ your "approved"** |
 | 3 | **Code** | Minimal code that makes the tests pass + a doc page per script in `docs/dev/` | Tests green and up to date |
 | 4 | **Verification** | Tests + lint + type checks + documentation coverage | Everything green |
@@ -133,7 +134,7 @@ These keywords only work when **you** type them. Claude can neither type them fo
 
 | You write… | Effect |
 |---|---|
-| `approved …` (at the start of a message, not a question) | Approves the current phase (spec, plan, tests, review). Claude Code shows you what the approval covers, e.g. the list of test files that changed |
+| `approved …` (at the start of a message, not a question) | Approves the current phase (spec and plan together, tests, review). A choice clicked in one of Claude's questionnaires is an answer, not an approval. Claude Code shows you what the approval covers, e.g. the list of test files that changed |
 | `override: <reason>` | Lets **one** unmet gate be passed, or lets Claude abandon an unfinished task and start a new one; logged in the journal |
 | `bioinfo pause` | Suspends the guardrails (e.g. for an unrelated task in the same repo) |
 | `bioinfo resume` | Re-enables them |

@@ -16,7 +16,7 @@ In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausib
 ## Getting started
 
 1. Use the state script `scripts/bioinfo_state.py` in this skill's folder (its absolute path is also printed by the hooks on every message, line "State command"). Below, `STATE` means the exact command printed on the hooks' "State command" line: `"<python>" -X utf8 "<absolute path>/bioinfo_state.py"` (the interpreter that runs the plugin; in PowerShell, prefix it with `& `). You may append `2>&1 | tail -n 50`; any other chaining is blocked. Subcommands: `init`, `setup`, `status`, `test`, `check`, `advance`, `report`, `new`.
-2. If the project has no `.bioinfo/`: ask in one sentence for the task description if it is unclear, then run `STATE init "<task>"` from the project root (the git root).
+2. If the project has no `.bioinfo/`: ask in one sentence for the task description if it is unclear, then run `STATE init "<task>"` from the project root (the git root). Then run the **intake** (see "Talking with the user"): look at the data first, ask only what it cannot tell.
 3. Right after `init`, if it reports missing tools (or before the first `test`), run `STATE setup`. Once the SPEC says which languages the task uses (Python, R, Nextflow) and the project has no code yet, run `STATE setup <languages>` in phase 0 so the right test commands are configured; later, `STATE setup` only adds a language (the gate blocks if code in a language has no test command). `setup` it creates or completes the project environment with **uv** (`uv add --dev` when `pyproject.toml` has a `[project]` table, otherwise `uv venv` + `uv pip install`) with pytest, hypothesis, ruff, mypy, pandera, pydantic, and points `.bioinfo/config.json` at `.venv`. For R and Nextflow it checks testthat, lintr, nextflow, nf-test and says how to install what is missing. Command-line tools the code or tests call (samtools, bedtools, seqkit…) are installed in the project with `STATE setup --tools samtools=1.21 …` (pixi, conda-forge + bioconda, locked in `pixi.lock`); a hook blocks system-wide installs (`sudo apt`, `brew`, `conda install` in base, `pip install` outside `.venv`), even when the user asks for one: explain why, offer `setup --tools`, and let the user run a system install themselves if they insist.
 4. Offer, if absent, the templates in the plugin's `templates/` folder (`../../templates/` from this skill): project `CLAUDE.md`, `pyproject-snippet.toml` (strict pytest/mypy/ruff), `pre-commit-config.yaml`, `github-actions.yml` or `gitlab-ci.yml`. `conftest.py` is copied in phase 2 (it is a test file). Suggest committing everything in `.bioinfo/` (SPEC, PLAN, DECISIONS, REVIEW, REPRO, REPORT, `config.json`, `state.json`, `journal.md`) with the project; only `.bioinfo/state.tmp` is ignored.
 5. If `.bioinfo/` exists: `STATE status` and resume at the reported phase. Never redo an approved phase without reason.
@@ -26,8 +26,8 @@ In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausib
 
 | Phase | Goal | Skill to load | Gate (checked by `STATE advance`) |
 |---|---|---|---|
-| 0 Scoping | Complete `.bioinfo/SPEC.md`; check `.bioinfo/config.json`; `setup` done | `bioinfo-spec`, `bioinfo-pitfalls` | SPEC with no "TO FILL IN" + user "approved" **after** its last edit |
-| 1 Plan | `.bioinfo/PLAN.md`: small steps, each with its test | (this skill) | PLAN + "approved" |
+| 0 Scoping | Intake, then `.bioinfo/SPEC.md` and `.bioinfo/PLAN.md` (small steps, each with its test); check `.bioinfo/config.json`; `setup` done | `bioinfo-spec`, `bioinfo-pitfalls` | SPEC with no "TO FILL IN" + user "approved" **after** its last edit; a complete PLAN at that moment is approved with it, and `advance` then skips phase 1 |
+| 1 Plan | Only when the PLAN was not ready in phase 0 | (this skill) | PLAN + "approved" |
 | 2 Tests first | Tests + reference data; `STATE test` fails for the right reason | `bioinfo-tests-first`, `bioinfo-data-contracts` | ≥1 test, fresh RED recorded, "approved" after the last test edit |
 | 3 Code | Minimal code until green, one plan step at a time; after each green step, its page in `docs/dev/` | domain skills (below), `bioinfo-docs` | `STATE test` green and fresh; tests changed after approval → new "approved" |
 | 4 Verification | Tests + lint + types + **documentation coverage**; run on real data | `bioinfo-data-contracts`, `bioinfo-docs` | `STATE check` green and fresh (fails if a script has no up-to-date doc page or a test is not explained) |
@@ -43,6 +43,23 @@ Move between phases **only** with `STATE advance`. If it refuses, read the list 
 - An approval exists only if **the user** sends a message that **starts with "approved"** (the hook records it). Never write to `.bioinfo/state.json`, never claim an approval happened.
 - Before asking for approval: give a **short summary** of what is to be approved (and the file path), with the **assumptions to confirm** first, then end with: "If this looks right, reply starting with **approved**; otherwise tell me what to change."
 - If an approved document (SPEC, PLAN, tests) must change later: say so, show the diff, and ask for approval again. Contents are compared, not dates: any edit to an approved document, and any added, modified or removed test file, test data file, snapshot or test configuration (`pytest.ini`, `tox.ini`, `setup.cfg`, `nf-test.config`, `[tool.pytest]` in `pyproject.toml`) blocks every gate from phase 3 on until the user approves again. The gate lists the changes; show them to the user. When the user approves, the hook shows them what the approval covers.
+
+## Talking with the user
+
+**Intake (phase 0).** Inspect before asking: headers, sample sheet, GTF/FASTA header (assembly), chromosome names, replicates, file sizes. State what you observed and its source instead of asking it. Then ask only what the data cannot tell and that changes the result (reference level, thresholds, statistics or machine learning planned, exclusions, expected controls), **at most 4 questions at a time**, each with options, **the recommended one first** with the reason taken from the data. Use the AskUserQuestion tool when it is available (recommended option labelled "(Recommended)"); otherwise, numbered questions in the message, **every one** in this form: `2. Reference level? Recommended: WT (control group in samples.csv). Other: KO.` Then **end your turn and wait for the answers**: do not write SPEC.md before them, unless the user asks for the SPEC now ("fill in the SPEC"); then write it at once, each recommended answer marked "ASSUMPTION TO CONFIRM", and ask the questions in the same message. With the answers, write SPEC.md **and** PLAN.md and present them together on one screen: decisions, assumptions to confirm, the plan's steps, links to both files. One "approved" covers both.
+
+**Afterwards, work autonomously and ask only when it matters.**
+
+| Ask the user (stop and ask, with a recommendation) | Decide yourself, then log it in DECISIONS.md with its reason |
+|---|---|
+| Anything that changes a result and is not observable: duplicates, samples or features to exclude, conflicting assembly or annotation, an unexpected design, a threshold or test not in the SPEC | Reversible technical choices: file layout, output format and rounding, names, helper functions, library among equivalent ones, order of the plan's steps |
+| Any change of an approved document (SPEC, PLAN, tests) | Fixes that keep the approved tests and SPEC unchanged |
+
+When in doubt whether a choice changes a result, ask. Group questions; never ask what you can find out with a read-only command. Log each decision in DECISIONS.md **when you take it**, not at the end and not only after the user answers: a pending question never delays the log of the choices already made. While waiting for an answer, finish what does not depend on it.
+
+**Progress points.** After each `STATE advance`, say in three lines: what was done (with evidence: test counts, files), what comes next, and what the user will be asked to approve.
+
+Approvals stay typed: a click in a questionnaire is not an approval; the user replies starting with **approved**.
 
 ## Overrides, pause
 

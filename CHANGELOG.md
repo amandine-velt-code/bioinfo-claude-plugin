@@ -2,6 +2,28 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.9.0 — 2026-12-22
+
+### Added
+- Intake in phase 0: Claude inspects the data first, states what it observed, and asks only
+  what the data cannot tell, at most 4 questions at a time, each with a recommended answer
+  and its reason (AskUserQuestion when the session has it, numbered choices otherwise).
+  It waits for the answers before writing the SPEC, unless the user asks for the SPEC now:
+  it then writes it with the recommended answers marked as assumptions to confirm. The
+  phase-0 status says so.
+- One approval for the scoping: when PLAN.md is complete at the moment the user approves in
+  phase 0, the approval covers SPEC.md and PLAN.md, and `advance` goes straight to phase 2.
+  Without a plan, phase 1 works as before. Three approvals in all: scoping, tests, review.
+- Coordinator: a rule for when to ask (anything that changes a result and cannot be
+  observed) and when to decide alone and log the choice in DECISIONS.md; a three-line
+  progress point after each phase change. Decisions are logged when they are taken, not
+  only once a pending question is answered; the phase-3 status says so.
+- Evals: `intake-questions`, `decide-or-ask` (20 cases).
+
+### Notes
+- Approvals stay typed (`approved`): questionnaires are not available in non-interactive
+  sessions, and a click in one is not accepted as an approval.
+
 ## 0.8.0 — 2026-12-22
 
 ### Added
