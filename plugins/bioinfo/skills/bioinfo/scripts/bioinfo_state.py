@@ -8,8 +8,9 @@ toolchain setup.
 Commands (run from the project root):
     init "<task>"     activate bioinfo mode and create .bioinfo/
     setup [lang ...]  create/complete the project toolchain: Python tools with uv in .venv,
-                      R packages with renv when the project uses it, checks for R and
-                      Nextflow tools. Languages (python, r, nextflow): given explicitly in
+                      R packages with renv when the project uses it, Snakemake in .venv,
+                      checks for R and Nextflow tools. Languages (python, r, snakemake,
+                      nextflow): given explicitly in
                       phase 0 they set the commands of .bioinfo/config.json; otherwise, or
                       after phase 0, missing languages are only ever added.
     new "<task>"      archive the finished (or abandoned by override) task and start a new one
@@ -71,8 +72,8 @@ REPORT_INPUTS = ("REPORT.md", "DECISIONS.md", "REVIEW.md", "REPRO.md")
 PY_DEV_TOOLS = ["pytest", "hypothesis", "ruff", "mypy", "pandera", "pydantic"]
 PROJECT_PYTHON = "3.12"  # default for a new project .venv when the project pins nothing
 
-LANGUAGES = ("python", "r", "nextflow")
-LANG_LABEL = {"python": "Python", "r": "R", "nextflow": "Nextflow"}
+LANGUAGES = ("python", "r", "snakemake", "nextflow")
+LANG_LABEL = {"python": "Python", "r": "R", "snakemake": "Snakemake", "nextflow": "Nextflow"}
 R_TEST_DIR = "testthat::test_dir('tests/testthat', stop_on_failure = TRUE)"
 R_TEST_PKG = "testthat::test_local(stop_on_failure = TRUE)"
 R_LINT = "quit(status = length(lintr::lint_dir('.', exclusions = list('renv', 'packrat'))) > 0)"
@@ -90,7 +91,7 @@ DEFAULT_IGNORE_DIRS = {
 }
 CACHE_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".hypothesis",
               ".nf-test", ".Rproj.user"}
-TEST_DIR_NAMES = {"tests", "test", "testthat", "testdata", "fixtures"}
+TEST_DIR_NAMES = {"tests", "test", "testthat", "testdata", "fixtures", ".tests"}
 # Files at the project root that configure how tests run: part of the approved tests.
 TEST_CONFIG_FILES = ("pytest.ini", "tox.ini", "setup.cfg", "nf-test.config")
 PYPROJECT_TEST_KEY = "pyproject.toml [tool.pytest]"
@@ -303,6 +304,8 @@ def iter_tracked(root: Path, ignore_dirs: Iterable[str]) -> Iterable[Path]:
                 return False
             if in_tests and not d.startswith("."):
                 return True  # everything under tests/ (including tests/data) is tracked
+            if d.lower() == ".tests":
+                return True  # Snakemake's unit and integration tests
             return d not in ignore and not d.startswith(".")
 
         dirnames[:] = [d for d in dirnames if keep(d)]
@@ -479,6 +482,8 @@ def file_language(path: Path) -> Optional[str]:
         return "r"
     if suffix == ".nf" or name.endswith(".nf.test"):
         return "nextflow"
+    if suffix == ".smk" or name == "snakefile":
+        return "snakemake"
     if suffix == ".qmd":
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -579,6 +584,13 @@ def lang_cmds(root: Path, lang: str) -> Dict[str, List[str]]:
         return python_cmds(root)
     if lang == "r":
         return r_cmds(root)
+    if lang == "snakemake":
+        sm = venv_exe(root, "snakemake")
+        run = os.path.relpath(sm, root) if sm.exists() else "snakemake"
+        # pytest skips dot-folders, so name .tests/ (Snakemake's unit tests) explicitly;
+        # testpaths that do not exist are ignored.
+        pytest = python_cmds(root)["test_cmds"][0] + ' -o "testpaths=tests .tests"'
+        return {"test_cmds": [pytest], "lint_cmds": [f"{run} --lint"], "type_cmds": []}
     if lang == "nextflow":
         return {"test_cmds": ["nf-test test"], "lint_cmds": ["nextflow lint ."],
                 "type_cmds": []}
@@ -590,7 +602,10 @@ def detect_config(root: Path, langs: Optional[List[str]] = None) -> Dict[str, An
     cfg: Dict[str, Any] = {"languages": langs, "test_cmds": [], "lint_cmds": [], "type_cmds": []}
     for lang in langs:
         for k, v in lang_cmds(root, lang).items():
-            cfg[k] += v
+            cfg[k] += [c for c in v if c not in cfg[k]]
+    if "snakemake" in langs:  # one pytest run, the one that also collects .tests/
+        plain = python_cmds(root)["test_cmds"][0]
+        cfg["test_cmds"] = [c for c in cfg["test_cmds"] if c != plain]
     cfg.update({
         "docs": {"dev_dir": "docs/dev", "required": True},
         "ignore_dirs": [],
@@ -819,7 +834,7 @@ def tool_missing(code: int, output: str) -> bool:
     return code in (126, 127, 9009) or "[exit 127]" in output or "[exit 9009]" in output \
         or MISSING_TOOL_RE.search(output) is not None \
         or any(f"no module named '{t}'" in low or f"no module named {t}" in low
-               for t in PY_DEV_TOOLS)
+               for t in py_tools(["snakemake"]))
 
 
 def looks_like_no_tests(code: int, output: str) -> bool:
@@ -922,12 +937,18 @@ def sh(cmd: List[str], cwd: Path) -> Tuple[int, str]:
     return proc.returncode, out
 
 
-def missing_py_tools(root: Path) -> List[str]:
+def py_tools(langs: Iterable[str]) -> List[str]:
+    """Python packages `setup` installs in the project .venv for these languages."""
+    return list(PY_DEV_TOOLS) + (["snakemake"] if "snakemake" in langs else [])
+
+
+def missing_py_tools(root: Path, tools: Optional[List[str]] = None) -> List[str]:
+    tools = list(PY_DEV_TOOLS) if tools is None else tools
     py = venv_exe(root, "python")
     if not py.exists():
-        return list(PY_DEV_TOOLS)
+        return list(tools)
     missing = []
-    for tool in PY_DEV_TOOLS:
+    for tool in tools:
         if subprocess.run([str(py), "-c", f"import {tool}"], capture_output=True).returncode:
             missing.append(tool)
     return missing
@@ -946,12 +967,13 @@ def project_pins_python(root: Path) -> bool:
     return pp.is_file() and "requires-python" in pp.read_text(encoding="utf-8")
 
 
-def setup_python(root: Path) -> List[str]:
+def setup_python(root: Path, tools: Optional[List[str]] = None) -> List[str]:
     report: List[str] = []
     uv = shutil.which("uv")
-    missing = missing_py_tools(root)
+    tools = list(PY_DEV_TOOLS) if tools is None else tools
+    missing = missing_py_tools(root, tools)
     if not missing:
-        report.append("Python: .venv already has " + ", ".join(PY_DEV_TOOLS) + ".")
+        report.append("Python: .venv already has " + ", ".join(tools) + ".")
         return report
     if uv and not (root / ".venv").exists() and not project_pins_python(root):
         code, _ = sh([uv, "python", "pin", PROJECT_PYTHON], root)
@@ -1031,8 +1053,11 @@ def point_config_at_venv(root: Path) -> bool:
     py_new = new["test_cmds"][0][: -len(" -q")]          # "<python> -m pytest"
     ruff_new = new["lint_cmds"][0][: -len(" check .")]   # "<ruff>"
     mypy_new = new["type_cmds"][0].rsplit(" ", 1)[0]     # "<mypy>"
-    rules = (("python3 -m pytest", py_new), ("python -m pytest", py_new),
-             ("ruff ", ruff_new + " "), ("mypy ", mypy_new + " "))
+    rules = [("python3 -m pytest", py_new), ("python -m pytest", py_new),
+             ("ruff ", ruff_new + " "), ("mypy ", mypy_new + " ")]
+    sm = venv_exe(root, "snakemake")
+    if sm.exists():
+        rules.append(("snakemake ", os.path.relpath(sm, root) + " "))
     changed = False
     for key in ("test_cmds", "lint_cmds", "type_cmds"):
         cmds = cfg.get(key, [])
@@ -1073,11 +1098,17 @@ def update_config_languages(root: Path, wanted: List[str], explicit: bool) -> Li
     added = [lang for lang in wanted if lang not in current]
     for lang in added:
         cmds = lang_cmds(root, lang)
+        if lang == "snakemake":  # widen the existing pytest run rather than add a second
+            plain = python_cmds(root)["test_cmds"][0]
+            cfg["test_cmds"] = [c for c in cfg.get("test_cmds", []) if c != plain]
+        new: List[str] = []
         for k in ("test_cmds", "lint_cmds", "type_cmds"):
-            cfg[k] = list(cfg.get(k, [])) + cmds[k]
+            fresh = [c for c in cmds[k] if c not in cfg.get(k, [])]
+            cfg[k] = list(cfg.get(k, [])) + fresh
+            new += fresh
         current.append(lang)
         msg = (f"added {LANG_LABEL[lang]} commands to config.json: "
-               + "; ".join(cmds["test_cmds"] + cmds["lint_cmds"]))
+               + ("; ".join(new) or "none needed"))
         journal(root, "setup: " + msg)
         report.append(msg[0].upper() + msg[1:] + ".")
     if added:
@@ -1128,8 +1159,8 @@ def cmd_setup(root: Path, args: Optional[List[str]] = None) -> int:
     cfg = load_config(root) if (root / STATE_DIR / CONFIG_FILE).exists() else {}
     langs = list(cfg.get("languages") or wanted or detect_languages(root))
     report.insert(0, f"Languages: {', '.join(langs)}")
-    if "python" in langs:
-        report += setup_python(root)
+    if "python" in langs or "snakemake" in langs:
+        report += setup_python(root, py_tools(langs))
         note = ensure_pytest_pythonpath(root)
         if note:
             report.append(note)
@@ -1143,7 +1174,7 @@ def cmd_setup(root: Path, args: Optional[List[str]] = None) -> int:
             nf.append("Install Java, Nextflow and nf-test without sudo with the plugin installer "
                       "option --with-nextflow (macOS, Linux, WSL2; see docs/install-tools.md).")
         report += nf
-    if (root / STATE_DIR / CONFIG_FILE).exists() and "python" in langs \
+    if (root / STATE_DIR / CONFIG_FILE).exists() and ("python" in langs or "snakemake" in langs) \
             and point_config_at_venv(root):
         journal(root, "setup: config.json now uses the project .venv tools")
         report.append("config.json: commands now use the project .venv.")

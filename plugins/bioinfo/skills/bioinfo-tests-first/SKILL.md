@@ -85,6 +85,8 @@ nextflow_pipeline {
 }
 ```
 
+Snakemake notes: test the logic of a rule's script with pytest like any Python code (`tests/`), and test each rule end to end in `.tests/unit/test_<rule>.py`: a tiny input in `.tests/unit/<rule>/data/`, the expected output written **by hand** in `.tests/unit/<rule>/expected/`, and a test that runs `snakemake <target> --cores 1 --directory <tmp>` and compares. `snakemake --generate-unit-tests` can create this layout from a run, but then the expected files are what the code produced: check every one by hand before presenting them, or they test nothing. A dry run (`snakemake -n`) proves the DAG builds, not that the result is right.
+
 ## Forbidden
 
 - Testing the implementation (internal calls, mocking the science) instead of the behaviour.

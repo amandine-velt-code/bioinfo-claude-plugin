@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import pytest
 
@@ -235,3 +235,13 @@ def project(tmp_path: Path) -> Project:
     p.set_config(docs={"dev_dir": "docs/dev", "required": False})
     p.use_default_tests()
     return p
+
+
+def make_files(root: Path, files: List[str]) -> Path:
+    """Create files under root; 'path:content' sets the content."""
+    for spec in files:
+        rel, _, text = spec.partition(":")
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text or "x <- 1\n", encoding="utf-8")
+    return root

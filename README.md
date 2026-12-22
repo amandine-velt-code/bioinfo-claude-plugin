@@ -76,7 +76,7 @@ If no usable Python is found, Claude Code shows a warning at the start of the se
    - If your project does not pin a Python version, it pins **Python 3.12** (`.python-version`); uv downloads it if needed. An existing pin is respected.
    - If your project has a `pyproject.toml`, the tools are added with `uv add --dev` and locked in `uv.lock`, so the environment is reproducible.
    - Otherwise they are installed with `uv venv` + `uv pip install`.
-   - It detects the languages of the project (Python, R, Nextflow) wherever the code lives (`R/`, `scripts/`, `.Rmd`, `renv.lock`…) and configures the matching test commands: `pytest`, `testthat` (R packages are installed with renv when the project uses it), `nf-test`. On Windows it finds R even when R is not on `PATH`.
+   - It detects the languages of the project (Python, R, Snakemake, Nextflow) wherever the code lives (`R/`, `scripts/`, `.Rmd`, `renv.lock`, `workflow/Snakefile`…) and configures the matching test commands: `pytest`, `testthat` (R packages are installed with renv when the project uses it), `snakemake --lint` with the rule unit tests of `.tests/`, `nf-test`. On Windows it finds R even when R is not on `PATH`.
    - When a tool such as R or Nextflow is missing, it tells you how to install it ([docs/install-tools.md](docs/install-tools.md)).
    - It never touches your global Python or conda base environment.
 3. Run **`/bioinfo`** and describe the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
@@ -163,7 +163,7 @@ These rules only apply to Claude: you always stay in control of your files.
 | Component | Role |
 |---|---|
 | `bioinfo` | Coordinator: runs the phases and calls the other skills at the right time |
-| `setup` | Creates the project environment with uv and checks R / Nextflow tooling |
+| `setup` | Creates the project environment with uv (Python tools, Snakemake) and checks R / Nextflow tooling |
 | `bioinfo-spec` | Writing the specification (phase 0) |
 | `bioinfo-tests-first` | Test-first development for bioinformatics: trap-laden reference data, pytest, testthat, hypothesis, nf-test |
 | `bioinfo-data-contracts` | Data validation at boundaries (pandera, pydantic, `stopifnot`, nf-schema) |

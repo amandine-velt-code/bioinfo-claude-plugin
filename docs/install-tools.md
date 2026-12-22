@@ -9,6 +9,7 @@ how to get each of them on macOS, Linux and Windows.
 | uv | Python project environments | `install.sh --with-uv` | ✔ | ✔ | ✔ |
 | pytest, hypothesis, ruff, mypy, pandera, pydantic | Python tests and checks | `/bioinfo:setup`, with uv, in the project `.venv` | ✔ | ✔ | ✔ |
 | R + testthat + lintr | R tests and lint | `install.sh --with-r` | ✔ (Homebrew) | ✔ (apt or dnf, needs sudo) | ✔ (winget) |
+| Snakemake | Snakemake workflows (`snakemake --lint`, unit tests in `.tests/`) | `/bioinfo:setup`, with uv, in the project `.venv` | ✔ | ✔ | ✔ (rules that run shell commands need WSL2) |
 | R packages of a renv project | R tests | `/bioinfo:setup` (`renv::install`, project library) | ✔ | ✔ | ✔ |
 | Java ≥ 17, Nextflow, nf-test | Nextflow pipelines | `install.sh --with-nextflow` (home folder, no sudo) | ✔ | ✔ | WSL2 only |
 
@@ -63,7 +64,24 @@ run the installer there).
 `/bioinfo:setup` detects the languages from the project's files: `.py` files and
 `pyproject.toml` for Python; `.R`, `.Rmd`, Quarto documents with R chunks, `*.Rproj`,
 `DESCRIPTION` or `renv.lock` for R (wherever they are: `R/`, `scripts/`, `analysis/`…);
-`main.nf`, `nextflow.config` or `.nf` files for Nextflow. An empty project is taken as Python.
+`Snakefile` or `.smk` files for Snakemake (for example `workflow/Snakefile`,
+`workflow/rules/*.smk`); `main.nf`, `nextflow.config` or `.nf` files for Nextflow. An empty
+project is taken as Python.
+
+### Snakemake
+
+Snakemake is a Python package, so `setup` installs it with uv in the project `.venv`, next to
+pytest, on macOS, Linux and Windows; no installer option is needed. The checks are:
+
+- `snakemake --lint` (in the lint commands);
+- pytest on `tests/` **and** `.tests/`: the unit tests that
+  `snakemake --generate-unit-tests` writes to `.tests/unit/` (one test per rule, run on small
+  input and expected output files). pytest skips folders whose name starts with a dot, so the
+  test command names them: `python -m pytest -q -o "testpaths=tests .tests"`.
+
+Everything under `.tests/`, data included, is part of the approved tests: changing it after
+phase 2 needs a new approval, like `tests/`. On native Windows, Snakemake itself runs, but
+rules with `shell:` commands usually need a POSIX shell: use WSL2 for those workflows.
 
 When the project has no code yet, Claude runs `setup` with the languages written in the SPEC
 (for example `setup r`) during phase 0. After phase 0, `setup` can only **add** the test

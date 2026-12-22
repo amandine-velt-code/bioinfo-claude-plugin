@@ -10,7 +10,11 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   with `testthat::test_local()` for an R package and `testthat::test_dir('tests/testthat')`
   otherwise; lint covers every R folder; `Rscript` is found on Windows even when R is not on
   `PATH`; with renv, `setup` installs testthat and lintr in the project library.
-- `setup <languages>` (`python`, `r`, `nextflow`): in phase 0 it sets the languages and test
+- **Snakemake workflows**: detected from `Snakefile` and `.smk` files (`workflow/` layout
+  included); `setup` installs Snakemake in `.venv` with uv on the three systems; lint runs
+  `snakemake --lint`; one pytest run covers `tests/` and `.tests/` (the rule unit tests of
+  `snakemake --generate-unit-tests`), and `.tests/` is part of the approved tests.
+- `setup <languages>` (`python`, `r`, `snakemake`, `nextflow`): in phase 0 it sets the languages and test
   commands of `.bioinfo/config.json`; later, `setup` only adds the commands of a language
   found in the project, never removes one.
 - Gate: code in a language without test commands blocks every phase from 2 on.
