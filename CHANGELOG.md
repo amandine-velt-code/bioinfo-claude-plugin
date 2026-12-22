@@ -2,6 +2,18 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.6.0 — unreleased
+
+### Added
+- HTML report: results per test of the last verification (passed, failed, skipped, time),
+  read from the JUnit XML that pytest (`PYTEST_ADDOPTS`) and nf-test (`--junitxml`) write to
+  `.bioinfo/junit/` during `test` and `check`, without changing the configured commands;
+  shown only while that verification is current, with a banner when tests were skipped.
+- HTML report: "Print / save as PDF" button and print layout (page margins, appendices
+  expanded, no break inside figures and tables, links written out).
+- HTML report: page language from `<!-- lang: xx -->` in REPORT.md (English by default); the
+  generated labels stay marked as English.
+
 ## 0.5.0 — 2026-12-22
 
 ### Added

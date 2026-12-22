@@ -117,10 +117,12 @@ These are **enforced**, not just requested:
 | Analysis report written for a reader who did not follow the work | `.bioinfo/REPORT.md` → `reports/<date>-<task>.html` | the final gate requires a complete report, rendered after the last change |
 
 The HTML report is a **single file** (figures embedded) with a navigation sidebar and:
-- automatic status cards: verification status, number of tests, code version (git commit), overrides;
-- warning banners when steps were skipped by override, checks are failing, or code was uncommitted;
+- automatic status cards: verification status, tests (passed, failed and skipped per test when the tools report them: pytest, nf-test), code version (git commit), overrides;
+- warning banners when steps were skipped by override, checks are failing, tests were skipped, or code was uncommitted;
 - the narrative: in short, question, data, step-by-step methods and why, results with figures, choices that matter, how results were checked, conclusions, limitations, **what you should check yourself**, how to reproduce, glossary;
-- appendices: decision log, specification, scientific review, reproducibility, developer docs index, test inventory, full journal.
+- appendices: decision log, specification, scientific review, reproducibility, developer docs index, test results of the last verification, test inventory, full journal;
+- a **Print / save as PDF** button and a print layout (appendices expanded, links written out);
+- the page language set from the report (`<!-- lang: fr -->` at the top of `REPORT.md`; English by default), so screen readers and hyphenation follow it.
 
 ---
 

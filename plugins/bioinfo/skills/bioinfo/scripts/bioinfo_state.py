@@ -807,16 +807,33 @@ def run_cmds(root: Path, cmds: List[str], timeout: int) -> Tuple[int, str]:
     return worst, out
 
 
-def run_cmds_each(root: Path, cmds: List[str], timeout: int
+JUNIT_DIR = STATE_DIR + "/junit"
+
+
+def junit_request(cmd: str, index: int) -> Tuple[str, Dict[str, str]]:
+    """Ask the test tool for a JUnit XML file, without changing the configured command:
+    pytest through PYTEST_ADDOPTS, nf-test through --junitxml. Other tools: nothing."""
+    path = f"{JUNIT_DIR}/cmd-{index}.xml"
+    if "pytest" in cmd:
+        opts = (os.environ.get("PYTEST_ADDOPTS", "") + f" --junitxml={path}").strip()
+        return cmd, {"PYTEST_ADDOPTS": opts}
+    if re.match(r'^\s*"?[^"\s]*nf-test(\.exe)?"?\s+test\b', cmd):
+        return f"{cmd} --junitxml {path}", {}
+    return cmd, {}
+
+
+def run_cmds_each(root: Path, cmds: List[str], timeout: int, junit: bool = False
                   ) -> Tuple[int, str, List[Tuple[int, str]]]:
     """Run each command; return (first non-zero exit, combined output, per-command
-    (exit, output))."""
+    (exit, output)). With junit, test tools also write .bioinfo/junit/cmd-<i>.xml."""
     worst = 0
     chunks: List[str] = []
     each: List[Tuple[int, str]] = []
-    for cmd in cmds:
+    for i, cmd in enumerate(cmds):
+        run, extra = junit_request(cmd, i) if junit else (cmd, {})
+        env = {**os.environ, **extra} if extra else None
         try:
-            proc = subprocess.run(cmd, shell=True, cwd=root, capture_output=True,
+            proc = subprocess.run(run, shell=True, cwd=root, capture_output=True, env=env,
                                   encoding="utf-8", errors="replace", timeout=timeout)
             code = proc.returncode
             out = (proc.stdout or "") + (proc.stderr or "")
@@ -1279,7 +1296,15 @@ def cmd_test(root: Path, full: bool = False) -> int:
         print("No test command configured in .bioinfo/config.json.")
         return 2
     started = now_iso()
-    code, out, each = run_cmds_each(root, test_cmds, timeout)
+    jdir = root / JUNIT_DIR
+    try:  # results per test, for the report; never needed for a gate
+        shutil.rmtree(jdir, ignore_errors=True)
+        jdir.mkdir(parents=True, exist_ok=True)
+        want_junit = True
+    except OSError:
+        want_junit = False
+    code, out, each = run_cmds_each(root, test_cmds, timeout, junit=want_junit)
+    junit = report_html.parse_junit(sorted(jdir.glob("cmd-*.xml"))) if want_junit else None
     empty = [cmd for cmd, (c, o) in zip(test_cmds, each) if c == 0 and looks_like_no_tests(c, o)]
     if empty:  # e.g. nf-test: "No tests to execute." with exit 0
         code = 5
@@ -1310,6 +1335,9 @@ def cmd_test(root: Path, full: bool = False) -> int:
     state["last_test"] = _record_run(root, test_code, test_cmds, started)
     if full:
         state["last_check"] = _record_run(root, code, test_cmds + extra, started)
+    for key in ("last_test", "last_check") if full else ("last_test",):
+        if junit:
+            state[key]["junit"] = junit
     print(out)
     missing = tool_missing(code, out)
     if not missing and re.search(r"no module named '?[\w.]+", out.lower()):

@@ -1,3 +1,4 @@
+<!-- lang: en -->
 # Analysis report
 
 <!-- Written for a reader who did NOT follow the work: a colleague, a supervisor, or the

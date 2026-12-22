@@ -9,7 +9,11 @@ Builds one HTML file (images embedded) from:
   .bioinfo/REPRO.md       reproducibility         (appendix)
   docs/dev/**.md          developer docs index    (appendix)
   tests                   test inventory          (appendix)
+  JUnit XML of the check  results per test        (card + appendix, if the check is current)
   .bioinfo/journal.md     full journal            (appendix)
+
+REPORT.md may start with `<!-- lang: fr -->` (any BCP 47 tag) to set the page language;
+the labels generated here stay in English and are marked lang="en".
 """
 from __future__ import annotations
 
@@ -19,12 +23,54 @@ import html
 import mimetypes
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 # --------------------------------------------------------------------------
 # Minimal Markdown → HTML
 # --------------------------------------------------------------------------
+LANG_RE = re.compile(r"<!--\s*lang:\s*([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\s*-->")
+MAX_CASES = 2000
+
+
+def parse_junit(paths: List[Path]) -> Optional[Dict[str, Any]]:
+    """Outcome of every test case in JUnit XML files (pytest, nf-test…); None if none can
+    be read. A broken file is skipped: per-test results are informative, never a gate."""
+    cases: List[Dict[str, Any]] = []
+    read = False
+    for path in paths:
+        try:
+            tree = ET.parse(str(path))
+        except (ET.ParseError, OSError):
+            continue
+        read = True
+        for suite in tree.iter("testsuite"):
+            for case in suite.findall("testcase"):
+                status = "passed"
+                if case.find("failure") is not None or case.find("error") is not None:
+                    status = "failed"
+                elif case.find("skipped") is not None:
+                    status = "skipped"
+                try:
+                    secs = round(float(case.get("time") or 0), 3)
+                except ValueError:
+                    secs = 0.0
+                cases.append({"name": case.get("name", "?"),
+                              "suite": case.get("classname") or suite.get("name", ""),
+                              "status": status, "time": secs})
+    if not read:
+        return None
+    counts = {k: sum(c["status"] == k for c in cases) for k in ("passed", "failed", "skipped")}
+    return {**counts, "total": len(cases), "cases": cases[:MAX_CASES],
+            "truncated": len(cases) > MAX_CASES}
+
+
+def report_lang(report_md: str) -> str:
+    m = LANG_RE.search(report_md[:2000])
+    return m.group(1) if m else "en"
+
+
 LIST_RE = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 SAFE_HREF_RE = re.compile(r"^(?:https?:|mailto:|#|[^:]*$)", re.IGNORECASE)
 
@@ -215,8 +261,15 @@ details>summary{cursor:pointer;font-weight:600;padding:12px 0}
 details[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
 footer{margin-top:48px;color:var(--muted);font-size:13px}
 @media (max-width:900px){.wrap{grid-template-columns:1fr}nav{display:none}main{padding:24px 18px}}
-@media print{nav{display:none}.wrap{display:block}details{border:none}details>summary{display:none}
-details>*{display:block!important}}
+.print-btn{float:right;border:1px solid var(--line);background:var(--soft);border-radius:6px;
+padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.pass{color:var(--ok)}.fail{color:var(--bad);font-weight:600}.skip{color:var(--warn)}
+@page{margin:16mm 14mm}
+@media print{.no-print{display:none}nav{display:none}.wrap{display:block}main{padding:0;max-width:none}
+details{border:none}details>summary{display:none}details>*{display:block!important}
+h2,h3,h4{break-after:avoid}img,table,pre,.card,.banner{break-inside:avoid}
+.banner,.card,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main a[href^="http"]::after{content:" (" attr(href) ")";font-size:85%;color:var(--muted)}}
 """
 
 
@@ -269,13 +322,16 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
     bdir = root / ".bioinfo"
     img = _embedder(root, bdir, root)
     toc: List[tuple] = []
-    body = markdown_to_html(_drop_h1(_read(bdir / "REPORT.md")), img, toc)
+    report_md = _read(bdir / "REPORT.md")
+    lang = report_lang(report_md)
+    body = markdown_to_html(_drop_h1(report_md), img, toc)
 
     task = state.get("task", "Analysis")
     in_repo = _git(root, "rev-parse", "--is-inside-work-tree") == "true"
     commit = (_git(root, "rev-parse", "--short", "HEAD") or "no commit yet") if in_repo \
         else "not a git repository"
-    ignored = (".bioinfo/state.json", ".bioinfo/state.tmp", ".bioinfo/journal.md", "reports/")
+    ignored = (".bioinfo/state.json", ".bioinfo/state.tmp", ".bioinfo/journal.md",
+               ".bioinfo/junit/", "reports/")
     changed = [ln[3:].strip('"') for ln in _git(root, "status", "--porcelain").splitlines()]
     dirty = in_repo and any(not c.startswith(ignored) for c in changed if c)
     last_check = state.get("last_check") or {}
@@ -283,6 +339,7 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
     check_ok = check_green and check_current
     overrides = state.get("overrides", [])
     n_tests = sum(len(test_names(t)) for t in tests)
+    junit = last_check.get("junit") if check_ok else None
     now = _dt.datetime.now().astimezone()
 
     banners = []
@@ -299,6 +356,10 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
     elif not check_ok:
         banners.append('<div class="banner bad"><strong>The last full verification is not '
                        'green.</strong> Treat the results below as provisional.</div>')
+    if junit and junit.get("skipped"):
+        banners.append(f'<div class="banner warn"><strong>{junit["skipped"]} test(s) were '
+                       'skipped</strong> in the last verification: what they check was not '
+                       'verified. See "Test results" in the appendices.</div>')
     if dirty:
         banners.append('<div class="banner warn">The code had uncommitted changes when this '
                        'report was generated: the commit below does not fully describe it.</div>')
@@ -307,7 +368,9 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
         ("Status", "Verified" if check_ok else
          ("Not verified (out of date)" if check_green else "Not verified"),
          "ok" if check_ok else "bad"),
-        ("Tests", str(n_tests), ""),
+        ("Tests", (f'{junit["passed"]} passed · {junit["failed"]} failed · '
+                   f'{junit["skipped"]} skipped') if junit else str(n_tests),
+         ("bad" if junit["failed"] else "warn" if junit["skipped"] else "ok") if junit else ""),
         ("Last check", (last_check.get("time") or "never")[:16].replace("T", " "), ""),
         ("Code version", commit + (" (modified)" if dirty else ""), "warn" if dirty else ""),
         ("Overrides", str(len(overrides)), "warn" if overrides else "ok"),
@@ -335,6 +398,19 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
             appendices.append(("Developer documentation", "<table><thead><tr><th>Page</th>"
                                "<th>Purpose</th></tr></thead><tbody>" + "".join(rows)
                                + "</tbody></table>"))
+    if junit:
+        css = {"passed": "pass", "failed": "fail", "skipped": "skip"}
+        rows = [f'<tr><td><code>{html.escape(c["name"])}</code></td>'
+                f'<td><code>{html.escape(c["suite"])}</code></td>'
+                f'<td class="{css[c["status"]]}">{c["status"]}</td><td>{c["time"]:g} s</td></tr>'
+                for c in junit.get("cases", [])]
+        note = ("<p>Results of the last full verification, per test, for the tools that report "
+                "them (pytest, nf-test); other test commands count through their exit code."
+                + (" Only the first cases are listed." if junit.get("truncated") else "")
+                + "</p>")
+        appendices.append(("Test results", note + "<table><thead><tr><th>Test</th><th>File or "
+                           "suite</th><th>Result</th><th>Time</th></tr></thead><tbody>"
+                           + "".join(rows) + "</tbody></table>"))
     if tests:
         rows = []
         for t in sorted(tests):
@@ -349,28 +425,29 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
         appendices.append(("Full journal", markdown_to_html(journal, img)))
 
     app_html = "".join(
-        f'<details id="app-{i}"><summary>{html.escape(t)}</summary>{h}</details>'
+        f'<details id="app-{i}"><summary lang="en">{html.escape(t)}</summary>{h}</details>'
         for i, (t, h) in enumerate(appendices))
     nav = "".join(f'<a href="#{hid}">{html.escape(t)}</a>' for hid, t in toc)
     nav_app = "".join(f'<a href="#app-{i}">{html.escape(t)}</a>'
                       for i, (t, _) in enumerate(appendices))
 
     page = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(task)} — analysis report</title><style>{CSS}</style></head>
 <body><div class="wrap">
-<nav><div class="t">Report</div>{nav}<div class="t">Appendices</div>{nav_app}</nav>
+<nav lang="en"><div class="t">Report</div>{nav}<div class="t">Appendices</div>{nav_app}</nav>
 <main>
-<header><h1>{html.escape(task)}</h1>
-<div class="meta">Analysis report · generated {now:%Y-%m-%d %H:%M %Z} · bioinfo mode for Claude Code</div>
+<header><button class="print-btn no-print" lang="en" type="button" onclick="window.print()">Print / save as PDF</button>
+<h1>{html.escape(task)}</h1>
+<div class="meta" lang="en">Analysis report · generated {now:%Y-%m-%d %H:%M %Z} · bioinfo mode for Claude Code</div>
 </header>
-<div class="cards">{cards_html}</div>
-{''.join(banners)}
+<div class="cards" lang="en">{cards_html}</div>
+<div lang="en">{''.join(banners)}</div>
 {body}
-<h2 id="appendices">Appendices</h2>
+<h2 id="appendices" lang="en">Appendices</h2>
 {app_html}
-<footer>Generated by the bioinfo plugin for Claude Code. The narrative was written by the
+<footer lang="en">Generated by the bioinfo plugin for Claude Code. The narrative was written by the
 AI agent and approved step by step by the user; the status cards, banners and appendices are
 produced automatically from the recorded state and files.</footer>
 </main></div></body></html>

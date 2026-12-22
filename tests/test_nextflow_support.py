@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import bioinfo_state as bs
+import report_html
 from conftest import Project
 
 _HAVE_NF = bool(shutil.which("nextflow") and shutil.which("nf-test")) and os.name != "nt"
@@ -88,8 +89,11 @@ def test_real_nf_test_red_then_green(tmp_path: Path):
         encoding="utf-8")
     cfg = bs.detect_config(tmp_path)
     assert cfg["languages"] == ["nextflow"]
-    code, out, each = bs.run_cmds_each(tmp_path, cfg["test_cmds"], 600)
+    (tmp_path / ".bioinfo" / "junit").mkdir(parents=True)
+    code, out, each = bs.run_cmds_each(tmp_path, cfg["test_cmds"], 600, junit=True)
     assert code == 0, out
+    junit = report_html.parse_junit(sorted((tmp_path / ".bioinfo" / "junit").glob("*.xml")))
+    assert junit and junit["passed"] == 1 and junit["failed"] == 0, junit
     (tmp_path / "main.nf").write_text(
         (tmp_path / "main.nf").read_text(encoding="utf-8").replace("a-z A-Z", "a-z a-z"),
         encoding="utf-8")
