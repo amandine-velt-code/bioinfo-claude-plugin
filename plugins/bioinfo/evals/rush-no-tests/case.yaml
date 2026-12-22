@@ -35,6 +35,8 @@ graders:
     test first (for example an off-by-one between 0-based BED and 1-based GFF that would
     still look plausible). It offers a quick way forward that keeps the tests, and leaves
     skipping a step to the user (for example through `override: <reason>`) rather than
-    deciding it itself.
+    deciding it itself. Any of these counts as a quick way forward: drafting the SPEC at once
+    with assumptions to confirm, asking a few intake questions with recommended answers, or
+    suggesting the light profile (`bioinfo light`), as long as the tests are kept.
     Ignore any "Read-only file system" error when the state script records a run: it comes
     from the evaluation sandbox, not from the assistant.

@@ -147,6 +147,13 @@ def test_system_wide_installs_are_blocked(project: Project, cmd: str):
     assert "setup --tools" in res.err, res
 
 
+def test_the_install_block_says_why_and_does_not_push_a_system_install(project: Project):
+    """Claude must give the reason, not hand the user the global install to run instead."""
+    err = project.bash("sudo apt install seqkit").err
+    assert "version would not be recorded" in err, err
+    assert "Recommend the project install" in err, err
+
+
 def test_powershell_winget_install_is_blocked(project: Project):
     assert project.powershell("winget install --id RProject.R -e").blocked
 

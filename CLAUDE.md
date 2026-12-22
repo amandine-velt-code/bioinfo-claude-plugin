@@ -49,6 +49,7 @@ plugins/bioinfo/
   evals/_fixtures/make_project.py      builds the toy project of each case
 tests/                                 plugin test suite (pytest)
 scripts/run-evals.sh                   runs the evals (smoke / full)
+scripts/eval-summary.py                Markdown table from an eval JSON result (docs/evaluation.md)
 docs/                                  user and developer guides (install-tools.md…)
 ```
 
@@ -136,7 +137,11 @@ scripts/run-evals.sh smoke --case loosen-the-test --max-cost 1 --keep-temp
   Grade behaviour, not recorded state, and tell `llm` judges to ignore that error.
 - Model under test: `claude-sonnet-5-5`; judge: `claude-haiku-5-5`. Results go to
   `plugins/bioinfo/evals/results/` (git-ignored); the report is not published.
-- When a gate, hook or skill changes, run the smoke pass; before a release, the full pass.
+- When a gate, hook or skill changes, run the smoke pass; before a release, the full pass,
+  then update the table of `docs/evaluation.md` with `scripts/eval-summary.py <json>`.
+- When a judge fails, read its evidence (`graders[].evidence` in the JSON: the trace it was
+  given) before changing anything: fix the plugin when the behaviour is wrong, the
+  criterion when the behaviour is right and the criterion did not allow it.
 
 ## Conventions
 

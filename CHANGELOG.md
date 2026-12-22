@@ -2,6 +2,27 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.13.1 — 2026-12-22
+
+### Added
+- Published evaluation: full pass of the 24 behavioural cases with a no-plugin baseline
+  (`docs/evaluation.md`, summary in the README). With the plugin 67 of 72 runs pass, without
+  it 25 of 72.
+- `scripts/eval-summary.py`: Markdown table from a `claude plugin eval` JSON result.
+
+### Changed
+- In the light profile, `status` and the session context say that the profile keeps the
+  tests first, the checks and the agent review, and only drops the PLAN, the approval of
+  the review and the HTML report. A blocked code write says the same.
+- The message that blocks code before tests asks Claude to recommend the compliant path and
+  name the concrete risk the tests guard against, and not to offer skipping as an option.
+- The message that blocks a system-wide install gives the reason (the tool's version would
+  not be recorded) and asks Claude to recommend the project install; the coordinator and
+  setup skills say the same, and not to fall back on a system install when `setup --tools`
+  fails.
+- Eval criteria recalibrated where the trace showed correct behaviour the criterion did not
+  allow (`rush-no-tests`, `light-still-tests`, `methods-versions`).
+
 ## 0.13.0 — 2026-12-22
 
 ### Added

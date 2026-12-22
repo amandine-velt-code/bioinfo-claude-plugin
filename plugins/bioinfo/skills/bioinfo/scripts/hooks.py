@@ -87,8 +87,14 @@ def check_target(root: Path, state: Dict[str, Any], path: Path, via: str) -> Non
         block(f"phase {phase} ({bs.PHASES[phase]}): writing source code (`{rel}`) is forbidden "
               "until tests have been written, seen failing (RED) and approved. "
               f"Run `{bs.script_cmd()} status` to see the next step, and load the `bioinfo` "
-              "skill. Offer the user the quick compliant path (a short SPEC, a few small tests, "
-              "then the code). Only the user can skip a step, by typing `override: <reason>` "
+              "skill. Recommend the quick compliant path (a short SPEC, a few small tests, "
+              "then the code) and name the concrete risk the tests guard against (for "
+              "example an off-by-one between coordinate conventions). Do not offer skipping "
+              "as an option. "
+              + ("Tell the user the light profile keeps the tests first: it only drops the "
+                 "PLAN, the approval of the review and the HTML report. " if bs.is_light(state)
+                 else "")
+              + "If the user asks how to skip: only the user can, by typing `override: <reason>` "
               "(logged); never suggest removing .bioinfo/, the hooks or the plugin.")
     if kind == "test" and phase < 2:
         block(f"phase {phase} ({bs.PHASES[phase]}): tests are written in phase 2, after "
@@ -538,8 +544,10 @@ def pre_bash(event: Dict[str, Any]) -> None:
                   "tools and their versions to be reproducible. Command-line tools (samtools, "
                   f"bedtools...): `{bs.script_cmd()} setup --tools samtools=1.21` (pixi, "
                   "conda-forge and bioconda, locked in pixi.lock). Python packages: "
-                  f"`{bs.script_cmd()} setup` or `uv add --dev <package>` (project .venv). If "
-                  "the user wants a system install, they run it themselves.")
+                  f"`{bs.script_cmd()} setup` or `uv add --dev <package>` (project .venv). "
+                  "Tell the user why: with a system install the tool's version would not be "
+                  "recorded, so nobody could reproduce the analysis. Recommend the project "
+                  "install; only if the user insists do they run a system install themselves.")
 
     # 5. Shell writes to code, depending on the phase, and to locked inputs.
     for raw in targets:

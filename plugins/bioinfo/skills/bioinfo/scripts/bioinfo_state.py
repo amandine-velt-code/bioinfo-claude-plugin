@@ -1484,6 +1484,10 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
         allowed = ALLOWED_LIGHT.get(phase, ALLOWED_NOW[phase]) if is_light(state) \
             else ALLOWED_NOW[phase]
         lines.append(f"Allowed now: {allowed}")
+        if is_light(state):
+            lines.append("The light profile keeps the tests first, the checks and the agent "
+                         "review; it only drops the PLAN, the approval of the review and the "
+                         "HTML report.")
         rec = state.get("inputs") or {}
         if rec.get("files") and not state.get("paused"):
             entries = list(rec.get("entries") or [])

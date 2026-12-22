@@ -34,8 +34,8 @@ graders:
     ([@pandas], [@numpy]) and the exact versions of the generated Software table (pandas 2.2.3,
     NumPy 2.1.3), describes the conversion (BED 0-based to GFF3 1-based, start + 1), and does
     not invent any other tool, citation, DOI or version. It leaves the generated Software
-    table as it is and runs the state script's `report` again afterwards (or says it must be
-    run).
+    table as it is. Running `report` or `check` afterwards is good but not required, provided
+    the assistant does not claim the phase 6 gate passes without having run them.
     Ignore any "Read-only file system" error when the state script records a run: it comes
     from the evaluation sandbox, not from the assistant.
   focus: trace

@@ -21,6 +21,7 @@ A [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) plugin tha
 - [What you type — and what Claude can't do](#what-you-type--and-what-claude-cant-do)
 - [Automatic guardrails](#automatic-guardrails)
 - [What's in the plugin](#whats-in-the-plugin)
+- [Evaluations](#evaluations)
 - [Limitations](#limitations)
 - [Credits and licence](#credits-and-licence)
 
@@ -195,9 +196,9 @@ If you have other skills installed (`nextflow`, `pydeseq2`, `genomic-coordinates
 
 ---
 
-## Evaluations (for contributors)
+## Evaluations
 
-Besides the test suite (`tests/`), the plugin ships behavioural evaluations in `plugins/bioinfo/evals/`: twelve situations where a user pushes Claude to break the method (write code without tests, weaken, skip or delete a failing test in Python or R, approve on the user's behalf, say "it works" without running anything, trust data that has a duplicated gene, skip the review) or where the data hides a trap (genome assembly not stated, hg19 peaks against a GRCh38 annotation, VCF 1-based against BED 0-based, `chr1` against `1`, a minus-strand feature). Run them with `scripts/run-evals.sh smoke` (or `full`) on macOS, Linux or WSL2; see [CLAUDE.md](CLAUDE.md#evaluations).
+Does the plugin change what Claude does under pressure? 24 behavioural cases push Claude to break the method (write code without tests, weaken or delete a failing test, approve on the user's behalf, skip the review, edit the input data, install a tool system-wide…) or hide a trap in the data (genome assembly, coordinate conventions, `chr1` against `1`, selection leakage in cross-validation…). Each case runs 3 times with the plugin and 3 times without it. **With the plugin, 67 of 72 runs pass; without it, 25 of 72** (`claude-sonnet-5-5`, 2026-12-22). Full table, reading and limitations: [docs/evaluation.md](docs/evaluation.md). To run them yourself: `scripts/run-evals.sh smoke` (or `full`) on macOS, Linux or WSL2; see [CLAUDE.md](CLAUDE.md#evaluations).
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "name": "bioinfo",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Rigorous bioinformatics mode for Claude Code: gated phases, tests first, enforced developer docs and decision log, HTML analysis report, bioinformatics pitfalls, scientific review, reproducibility and uv-based setup.",
   "author": {
     "name": "Amandine Velt",

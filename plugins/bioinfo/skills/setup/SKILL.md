@@ -24,7 +24,7 @@ description: Prepare a project for bioinfo mode. Use when the user types /bioinf
    - prints the installed versions: copy them into `REPRO.md`;
    - `STATE setup --tools` with nothing after it (and a plain `STATE setup`) reinstalls the listed tools from the lock file;
    - `test` and `check` then run with the project environment active, so the tests find the tools.
-   If pixi is missing, tell the user to run the plugin installer with `--with-pixi` (no administrator rights). bioconda has no native Windows builds: on Windows, most bioinformatics tools only install inside WSL2. A system-wide install (`sudo apt`, `brew`, `conda install` in base, `pip install` outside `.venv`) is blocked by a hook: never try to work around it; if the user wants one, they run it themselves.
+   If pixi is missing, tell the user to run the plugin installer with `--with-pixi` (no administrator rights). bioconda has no native Windows builds: on Windows, most bioinformatics tools only install inside WSL2. A system-wide install (`sudo apt`, `brew`, `conda install` in base, `pip install` outside `.venv`) is blocked by a hook: never try to work around it, explain that the tool's version would not be recorded, and if the user still wants one, they run it themselves.
 6. Report the setup summary to the user. If the project has no `pyproject.toml` and is meant to be a reusable Python project, suggest `uv init --bare` followed by `STATE setup` again, so the tools are locked.
 7. Never install into the user's global Python or conda base environment, and never use `sudo`.
 

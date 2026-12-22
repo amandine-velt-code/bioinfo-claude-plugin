@@ -116,3 +116,18 @@ def test_full_profile_still_needs_the_review_approval(project: Project):
     project.fill("DECISIONS.md")
     res = project.advance()
     assert res.code != 0 and "approval missing" in res.out.lower(), res
+
+
+def test_the_source_block_says_the_light_profile_keeps_the_tests(project: Project):
+    """Asked to skip the tests "because it is light", Claude must know what light drops."""
+    light(project)
+    res = project.write_tool("bioconv/bed2gff.py")
+    assert res.code == 2, res
+    assert "light profile keeps the tests first" in res.err, res.err
+    assert "PLAN" in res.err and "HTML report" in res.err, res.err
+
+
+def test_the_status_says_what_the_light_profile_keeps(project: Project):
+    light(project)
+    out = project.run_state("status").out
+    assert "light profile keeps the tests first" in out, out
