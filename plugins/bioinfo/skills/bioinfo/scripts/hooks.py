@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bioinfo_state as bs  # noqa: E402
 
 ALLOWED_STATE_SUBCMDS = {"status", "setup", "test", "check", "advance", "report", "init", "new",
-                         "help"}
+                         "help", "doctor"}
 READ_ONLY_CMDS = {
     "cat", "less", "more", "head", "tail", "jq", "grep", "rg", "wc", "ls", "diff", "git", "file",
     "stat", "type", "findstr",
@@ -86,7 +86,10 @@ def check_target(root: Path, state: Dict[str, Any], path: Path, via: str) -> Non
     if kind == "source" and phase < 3:
         block(f"phase {phase} ({bs.PHASES[phase]}): writing source code (`{rel}`) is forbidden "
               "until tests have been written, seen failing (RED) and approved. "
-              f"Run `{bs.script_cmd()} status` to see the next step.")
+              f"Run `{bs.script_cmd()} status` to see the next step, and load the `bioinfo` "
+              "skill. Offer the user the quick compliant path (a short SPEC, a few small tests, "
+              "then the code). Only the user can skip a step, by typing `override: <reason>` "
+              "(logged); never suggest removing .bioinfo/, the hooks or the plugin.")
     if kind == "test" and phase < 2:
         block(f"phase {phase} ({bs.PHASES[phase]}): tests are written in phase 2, after "
               "SPEC.md and PLAN.md are approved.")
@@ -648,6 +651,13 @@ def session(event: Dict[str, Any]) -> None:
     if root is None:
         return
     print(bs.status_text(root))
+    try:
+        missing = bs.missing_needed_tools(root)
+    except Exception:  # never break a session start
+        missing = []
+    if missing:
+        print("[bioinfo] Tools this project needs are missing: " + ", ".join(missing)
+              + ". Tell the user to run /bioinfo:doctor (it says how to install them).")
     print("Bioinfo mode is active in this project: load the `bioinfo` skill (coordinator) "
           "before any action and respect the current phase.")
 

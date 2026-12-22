@@ -19,6 +19,8 @@ Commands (run from the project root):
                       config.json; without specs, reinstall the listed ones
     new "<task>"      archive the finished (or abandoned by override) task and start a new one
     status            show the current phase and what is missing to move on
+    doctor            which tools are installed, which ones the project needs, and how to
+                      install the rest (works outside a project too)
     test              run the test commands and record the result
     check             run tests + lint + type checks + doc coverage and record the result
     advance           move to the next phase if the gate is passed
@@ -1468,7 +1470,7 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
         lines += [f"  - {p}" for p in problems]
     else:
         lines.append("Gate can be passed: run `advance`.")
-    lines.append(f"State command: {script_cmd()} <status|setup|test|check|advance|report>"
+    lines.append(f"State command: {script_cmd()} <status|setup|test|check|advance|report|doctor>"
                  + (" (in PowerShell, prefix it with `& `)" if os.name == "nt" else ""))
     if not short:
         allowed = ALLOWED_LIGHT.get(phase, ALLOWED_NOW[phase]) if is_light(state) \
@@ -1769,6 +1771,130 @@ def cmd_setup(root: Path, args: Optional[List[str]] = None, tools_done: bool = F
 # --------------------------------------------------------------------------
 # CLI commands
 # --------------------------------------------------------------------------
+# --------------------------------------------------------------------------
+# doctor: tools installed, tools needed, how to install the rest
+# --------------------------------------------------------------------------
+INSTALLER = ("curl -fsSL https://raw.githubusercontent.com/amandine-velt-code/"
+             "bioinfo-claude-plugin/main/install.sh | bash -s -- --tools-only")
+# name, purpose, version probe, install.sh flag (None: installed another way)
+DOCTOR_TOOLS = (
+    ("git", "version control, commits checked by the hooks", ["--version"], None),
+    ("sh", "runs the plugin's hooks (Git Bash on Windows)", None, None),
+    ("uv", "Python environment of the project (.venv)", ["--version"], "--with-uv"),
+    ("pixi", "command-line tools of the project (samtools...)", ["--version"], "--with-pixi"),
+    ("Rscript", "R projects", ["--version"], "--with-r"),
+    ("java", "Nextflow", ["-version"], "--with-nextflow"),
+    ("nextflow", "Nextflow pipelines", ["-version"], "--with-nextflow"),
+    ("nf-test", "Nextflow tests", ["version"], "--with-nextflow"),
+)
+
+
+def doctor_os() -> str:
+    return os.environ.get("BIOINFO_OS") or platform.system()
+
+
+def needed_tools(root: Optional[Path]) -> Dict[str, str]:
+    """Tool -> why this project needs it."""
+    need = {"git": "always", "sh": "always"}
+    if root is None:
+        return need
+    cfg = load_config(root)
+    langs = cfg.get("languages") or detect_languages(root)
+    if "python" in langs or "snakemake" in langs:
+        need["uv"] = "Python/Snakemake project"
+    if "r" in langs:
+        need["Rscript"] = "R project"
+    if "nextflow" in langs:
+        for t in ("java", "nextflow", "nf-test"):
+            need[t] = "Nextflow project"
+    if cfg.get("cli_tools"):
+        need["pixi"] = "command-line tools in config.json"
+    return need
+
+
+def find_tool(name: str) -> Optional[str]:
+    if name == "pixi":
+        return pixi_exe()
+    if name == "Rscript":
+        found = find_rscript()
+        return shutil.which(found) if found == "Rscript" else found
+    return shutil.which(name)
+
+
+def tool_version(exe: str, probe: Optional[List[str]]) -> str:
+    if not probe:
+        return "found"
+    try:
+        proc = subprocess.run([exe] + probe, capture_output=True, text=True, timeout=30,
+                              encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return "found (version unknown)"
+    text = (proc.stdout or "") + (proc.stderr or "")
+    m = re.search(r"\d+\.\d+(?:\.\d+)?(?:[-.\w]*)", text)
+    return m.group(0) if m else "found (version unknown)"
+
+
+def install_hint(name: str, flag: Optional[str], system: str) -> str:
+    windows = system == "Windows"
+    if name in ("git", "sh"):
+        return ("install Git for Windows (it provides Git Bash and sh): "
+                "https://git-scm.com/download/win" if windows else
+                "install git with your package manager (apt install git, brew install git...)")
+    if windows and flag == "--with-nextflow":
+        return "Nextflow runs in WSL2 on Windows: open WSL and run there: " + INSTALLER + " " + flag
+    return f"{INSTALLER} {flag}" + (" (in Git Bash)" if windows else "")
+
+
+def cmd_doctor(root: Optional[Path]) -> int:
+    system = doctor_os()
+    need = needed_tools(root)
+    print(f"[bioinfo] doctor — {system}, Python {platform.python_version()} "
+          f"({'ok' if sys.version_info >= (3, 9) else 'too old: 3.9 or later needed'})"
+          + (f", project {root}" if root else ", outside a bioinfo project"))
+    rows, hints, missing_required = [], [], []
+    for name, purpose, probe, flag in DOCTOR_TOOLS:
+        exe = find_tool(name)
+        required = name in need
+        status = tool_version(exe, probe) if exe else ("missing, required" if required
+                                                       else "missing")
+        why = f"required: {need[name]}" if required else "optional"
+        rows.append((name, status, f"{purpose} ({why})"))
+        if not exe:
+            hint = install_hint(name, flag, system)
+            same = next((i for i, h in enumerate(hints) if h.endswith(": " + hint)), None)
+            if same is None:
+                hints.append(f"  {name}: {hint}")
+            else:
+                hints[same] = hints[same].replace(":", f", {name}:", 1)
+            if required:
+                missing_required.append(name)
+    if root is not None and "snakemake" in (load_config(root).get("languages") or []):
+        found = venv_exe(root, "snakemake").exists()
+        rows.append(("snakemake", "found in .venv" if found else "missing, required",
+                     "Snakemake workflows (required: Snakemake project)"))
+        if not found:
+            hints.append(f"  snakemake: run `{script_cmd()} setup` (installs it in .venv)")
+            missing_required.append("snakemake")
+    width = max(len(r[0]) for r in rows) + 2
+    swidth = max(len(r[1]) for r in rows) + 2
+    for name, status, what in rows:
+        print(f"  {name.ljust(width)}{status.ljust(swidth)}{what}")
+    if hints:
+        print("To install what is missing:")
+        print("\n".join(hints))
+    if missing_required:
+        print("[bioinfo] Missing for this project: " + ", ".join(missing_required) + ".")
+        return 1
+    print("[bioinfo] Everything this " + ("project" if root else "setup")
+          + " needs is installed.")
+    return 0
+
+
+def missing_needed_tools(root: Path) -> List[str]:
+    """Fast check for the session start (no version probe)."""
+    return [t for t in needed_tools(root) if not find_tool(t)]
+
+
 def copy_template(name: str, dest: Path) -> None:
     src = plugin_root() / "templates" / name
     if src.is_file() and not dest.exists():
@@ -2018,6 +2144,8 @@ def dispatch(argv: List[str]) -> int:
         return cmd_init(" ".join(args), Path.cwd().resolve())
     if cmd == "setup":
         return cmd_setup(find_root() or Path.cwd().resolve(), args)
+    if cmd == "doctor":
+        return cmd_doctor(find_root())
     root = find_root()
     if root is None:
         print("Bioinfo mode is not active here (no .bioinfo/state.json). Run `init`.")

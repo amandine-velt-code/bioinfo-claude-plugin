@@ -71,7 +71,7 @@ If no usable Python is found, Claude Code shows a warning at the start of the se
 
 ## Quick start
 
-1. Open Claude Code at the root of your project (ideally a git repository).
+1. Open Claude Code at the root of your project (ideally a git repository). Run **`/bioinfo:doctor`** once: it lists the tools installed, the ones your project needs, and the command to install each missing one.
 2. Run **`/bioinfo:setup`**. It creates a fast, isolated project environment with **uv** in `.venv`, with the test toolchain: `pytest`, `hypothesis`, `ruff`, `mypy`, `pandera`, `pydantic`.
    - If your project does not pin a Python version, it pins **Python 3.12** (`.python-version`); uv downloads it if needed. An existing pin is respected.
    - If your project has a `pyproject.toml`, the tools are added with `uv add --dev` and locked in `uv.lock`, so the environment is reproducible.
@@ -80,13 +80,13 @@ If no usable Python is found, Claude Code shows a warning at the start of the se
    - When a tool such as R or Nextflow is missing, it tells you how to install it ([docs/install-tools.md](docs/install-tools.md)).
    - Command-line tools (samtools, bedtools, seqkit…) go in the project too: `setup --tools samtools=1.21` installs them from conda-forge and bioconda with **pixi**, locks the exact builds in `pixi.lock`, and the tests then find them. Before delivery, the gate checks that each tool is locked and that its version is written in `REPRO.md`.
    - It never touches your global Python or conda base environment.
-3. Run **`/bioinfo`** and describe the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
+3. Run **`/bioinfo:start`** followed by the task, e.g. *"a script that converts my BED peaks to GFF for the GRCh38 annotation"*.
 4. Claude creates a `.bioinfo/` folder and looks at your data first. It tells you what it observed (assembly, samples, replicates…) and asks only what the data cannot tell (reference level, thresholds, statistics…), a few questions at a time, each with a recommended answer. It then shows you the specification and the plan together: reply starting with **approved**.
 5. From there it works on its own and stops only for what changes a result (a duplicated gene, a sample to exclude, a threshold not in the spec); small technical choices are made for you and logged in `.bioinfo/DECISIONS.md`. You approve three times in all: the scoping (spec + plan), the tests, the scientific review.
 
 The guardrails are active **only** in projects that contain `.bioinfo/`. Everywhere else, Claude Code behaves normally.
 
-> Depending on your Claude Code version, plugin commands may appear as `/bioinfo:bioinfo` and `/bioinfo:setup`.
+**Commands you can type at any time:** `/bioinfo:start <task>` (start a task), `/bioinfo:status` (where the task stands and what comes next), `/bioinfo:report` (build the HTML report), `/bioinfo:doctor` (tools installed, needed, how to install them), `/bioinfo:setup` (project environment). Only you can run them; they never approve anything.
 
 ---
 

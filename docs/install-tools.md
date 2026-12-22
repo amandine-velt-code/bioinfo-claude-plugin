@@ -4,6 +4,13 @@ The plugin itself needs only Claude Code, Python ≥ 3.9 and a POSIX `sh` (Git B
 Windows). The tools that run **your project's tests** depend on its languages. This page says
 how to get each of them on macOS, Linux and Windows.
 
+**Start with `/bioinfo:doctor`** (or `bioinfo_state.py doctor`): it lists the tools that are
+installed with their versions, the ones the current project needs (from the languages and
+command-line tools in `.bioinfo/config.json`), and the exact command to install each missing
+one on your system. It works outside a bioinfo project too, and its exit code is 1 when the
+project misses a tool it needs. At session start, bioinfo mode also points to it when a needed
+tool is missing.
+
 | Tool | Used for | How it is installed | macOS | Linux | Windows |
 |---|---|---|---|---|---|
 | uv | Python project environments | `install.sh --with-uv` | ✔ | ✔ | ✔ |

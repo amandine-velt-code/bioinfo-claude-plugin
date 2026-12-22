@@ -2,6 +2,26 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.12.0 — 2026-12-22
+
+### Added
+- User commands `/bioinfo:start <task>`, `/bioinfo:status`, `/bioinfo:report` and
+  `/bioinfo:doctor`, as skills only the user can invoke (`disable-model-invocation`); they
+  never approve, override or pause.
+- `bioinfo_state.py doctor`: Python, git, sh, uv, pixi, R, Java, Nextflow, nf-test (and
+  Snakemake in `.venv`) with their versions, which ones the project needs (languages and
+  command-line tools of `.bioinfo/config.json`), and the command to install each missing one
+  for the current system (Git for Windows, `install.sh --with-…`, WSL2 for Nextflow on
+  Windows). Works outside a project; exit code 1 when the project misses a needed tool.
+- Session start: when a tool the project needs is missing, Claude is told to point the user
+  to `/bioinfo:doctor`.
+- Quick start of the README rewritten around `/bioinfo:doctor` and `/bioinfo:start`.
+
+### Changed
+- The message that blocks writing code before the tests now says to offer the quick compliant
+  path, that only the user can skip a step (`override: <reason>`), and never to suggest
+  removing `.bioinfo/`, the hooks or the plugin.
+
 ## 0.11.0 — 2026-12-22
 
 ### Added

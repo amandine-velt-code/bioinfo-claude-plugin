@@ -31,13 +31,14 @@ plugins/bioinfo/
   hooks/run-hook.sh, run-hook.ps1      find Python ≥ 3.9 and run hooks.py (.ps1: not wired yet,
                                        see docs/windows-without-git-bash.md)
   skills/bioinfo/scripts/
-    bioinfo_state.py                   state engine: phases, gates, init/setup/status/test/check/advance/report/new
+    bioinfo_state.py                   state engine: phases, gates, init/setup/status/test/check/advance/report/new/doctor
     hooks.py                           guardrails (exit 2 = block), user keywords
     docs_check.py                      developer-doc coverage (used by `check`)
     report_html.py                     Markdown → self-contained HTML report
   skills/<name>/SKILL.md               bioinfo (coordinator), setup, bioinfo-spec, -tests-first,
                                        -data-contracts, -pitfalls (+ references/), -scientific-review,
-                                       -repro, -docs, -report
+                                       -repro, -docs, -report; user commands (user-only skills):
+                                       start, status, report, doctor
   agents/bioinfo-reviewer.md           independent read-only reviewer
   agents/bioinfo-statistician.md       read-only statistician (required in phase 5 if the SPEC says so)
   agents/bioinfo-ml-reviewer.md        read-only machine-learning reviewer (idem)
