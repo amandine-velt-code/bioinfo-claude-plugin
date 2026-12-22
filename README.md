@@ -169,7 +169,7 @@ These rules only apply to Claude: you always stay in control of your files.
 | `bioinfo-spec` | Writing the specification (phase 0) |
 | `bioinfo-tests-first` | Test-first development for bioinformatics: trap-laden reference data, pytest, testthat, hypothesis, nf-test |
 | `bioinfo-data-contracts` | Data validation at boundaries (pandera, pydantic, `stopifnot`, nf-schema) |
-| `bioinfo-pitfalls` | Catalogue of silent errors: coordinates, strand, reference versions, DESeq2, enrichment, metabolomics, multi-omics integration, HPC |
+| `bioinfo-pitfalls` | Catalogue of silent errors: coordinates, strand, reference versions, DESeq2, enrichment, metabolomics, multi-omics integration, HPC; in-depth references for single-cell, variant calling and metabolomics |
 | `bioinfo-scientific-review` | Scientific review before delivery (phase 5) |
 | `bioinfo-repro` | Reproducibility: environments, containers, provenance, CI (phase 6) |
 | `bioinfo-docs` | Developer doc page per script, test explanations, decision log |

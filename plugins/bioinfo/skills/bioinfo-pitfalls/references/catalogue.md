@@ -56,8 +56,10 @@ For each pitfall: symptom, how to detect it, how to test it.
 
 ## 7. Metabolomics and multi-omics integration
 
+Metabolomics in depth (blanks, QC drift, adducts, identification levels, PLS-DA validation, NMR): `metabolomics.md`.
+
 - Missing values: often below the detection limit (MNAR) → impute with a small value (half-minimum, QRILC) rather than mean or kNN, which assume MCAR. Justify.
-- Order of steps: filtering → imputation → normalisation (sum, PQN, internal standard) → log transform → scaling. Document it.
+- Order of steps: filtering → imputation → drift correction (pooled QCs) → normalisation (sum, PQN, internal standard) → log transform → scaling. Document it.
 - Analytical drift and injection order: check pooled QCs.
 - Integration (mixOmics `block.splsda` / DIABLO, MOFA…): same samples in the same order in every block; number of components and `keepX` tuned by repeated cross-validation; preprocessing (variable selection, imputation, scaling) learned **inside** each fold, otherwise information leaks and performance is overestimated.
 - Small sample sizes: classification performance is unstable; report the variability across repeats.

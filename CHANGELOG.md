@@ -13,6 +13,11 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   expanded, no break inside figures and tables, links written out).
 - HTML report: page language from `<!-- lang: xx -->` in REPORT.md (English by default); the
   generated labels stay marked as English.
+- `bioinfo-pitfalls`: in-depth references for single-cell RNA-seq (`single-cell.md`), variant
+  calling (`variant-calling.md`) and metabolomics (`metabolomics.md`), with checklist items;
+  the scientific review and the reviewer agent use them.
+- Test suite: skills keep a name, a description, fewer than 3,000 words, and only point to
+  references that exist (and every reference is pointed to).
 
 ## 0.5.0 — 2026-12-22
 

@@ -16,6 +16,7 @@ Tests prove the code does what was specified. The review checks that **what was 
    - **Positive controls**: genes or metabolites with a known response — direction and magnitude.
    - Negative controls: stable housekeeping genes, label permutation (the signal should disappear).
    - Diagnostics: PCA/MDS (grouping by condition vs by batch), p-value distribution (peak at 0 expected, not U-shaped), dispersion, MA plot.
+   - Domain checks: go through the `bioinfo-pitfalls` checklist and, for single-cell, variant-calling or metabolomics work, its matching domain reference (`single-cell.md`, `variant-calling.md` or `metabolomics.md`, in the references folder of that skill); record in REVIEW.md how each relevant item is handled.
 4. **Sensitivity**: re-run with a reasonable variation of the arbitrary choices (filtering threshold, imputation method, seed) and state whether the main conclusions hold.
 5. **Independent review**: launch the `bioinfo-reviewer` agent (sub-agent without write access) with: the path of SPEC.md, the list of code and test files, the main outputs. Integrate its remarks in REVIEW.md (accepted/fixed, or rejected with a reason). If a code fix is needed, say so: get back to green tests before asking for approval again.
 6. **Limitations**: what the analysis cannot conclude, unverifiable assumptions, points to validate experimentally.
