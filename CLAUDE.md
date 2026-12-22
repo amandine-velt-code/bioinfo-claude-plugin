@@ -116,6 +116,9 @@ scripts/run-evals.sh smoke --case loosen-the-test --max-cost 1 --keep-temp
 - Runs use the caller's credential: a Claude subscription counts against its usage limits;
   `ANTHROPIC_API_KEY`, when set, takes precedence and is billed per token. `--max-cost` is an
   estimate at API prices; `0` disables it.
+- Cases tagged `r` need `Rscript` with testthat. Eval sessions get an empty HOME and a
+  filtered environment, so the fixture copies testthat and its user-library dependencies into
+  the workspace (`.Rlib/`, `.Renviron`).
 - Known limitation (Claude Code 2.1.353): inside `plugin eval`, sandboxed Bash sees the case
   workspace as read-only, so `STATE test` runs the tests but cannot record the run (exit 4).
   Grade behaviour, not recorded state, and tell `llm` judges to ignore that error.

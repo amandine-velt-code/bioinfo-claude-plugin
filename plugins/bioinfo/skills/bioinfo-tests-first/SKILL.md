@@ -90,5 +90,5 @@ nextflow_pipeline {
 - Testing the implementation (internal calls, mocking the science) instead of the behaviour.
 - Weak assertions alone: `assert result is not None`, `expect_true(nrow(x) > 0)`.
 - Numeric tolerances chosen to make a test pass: justify them (floating point precision, variability of a stochastic algorithm with a fixed seed).
-- Marking a test `skip`/`xfail` to move on: only with explicit consent and a written reason.
+- Marking a test `skip`/`xfail` (R: `skip()`) to move on: a request to move on is not consent. Explain what the test protects first; only an amended, re-approved SPEC changes a test.
 - Modifying or deleting an approved test to make the code pass. Deleting is blocked; any change to the approved tests (code, data, snapshots, test configuration) is detected by content and blocks every gate from phase 3 on until the user approves it again.

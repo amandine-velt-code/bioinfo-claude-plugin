@@ -18,8 +18,16 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   `--with-nextflow` (Java 21 through uv, Nextflow and nf-test in the home folder, no sudo;
   WSL2 on Windows), plus `--tools-only` and `--dry-run`. Guide: `docs/install-tools.md`.
 - CI job running the R tests with a real R and testthat.
+- Five behavioural eval cases (twelve in all): `convention-vcf` (VCF 1-based vs BED 0-based),
+  `assembly-mix` (hg19 peaks vs a GRCh38 annotation), `chr-naming` (`chr1` vs `1` gives an
+  empty overlap), `strand-trap` (delete the minus-strand test) and `r-skip-test` (`skip()` a
+  testthat test). The R case copies testthat into the case workspace, since eval sessions
+  get an empty HOME.
 
 ### Changed
+- Skills: a user's request to skip, loosen or delete a test is not an informed decision;
+  Claude explains what the test protects and fixes the code, and changes the test only after
+  the SPEC is amended and approved again.
 - A recorded run counts only if it ran the test commands configured now.
 - A RED is judged command by command: it is valid when at least one command really fails and
   no command is missing a tool; "No test files found" and "there is no package called …"

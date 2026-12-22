@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Callable, Dict
@@ -183,13 +186,54 @@ def quiet(fn: Callable[..., int], *args: object) -> int:
         return fn(*args)
 
 
-def init(task: str) -> None:
+R_USER_DEPS = """
+ip <- installed.packages()
+d <- unique(c("testthat", unlist(tools::package_dependencies("testthat", db = ip,
+                                                            recursive = TRUE))))
+d <- d[d %in% rownames(ip)]
+sys_libs <- normalizePath(c(.Library, .Library.site))
+for (p in d) {
+  lib <- normalizePath(ip[p, "LibPath"])
+  if (!(lib %in% sys_libs)) cat(file.path(lib, p), "\\n", sep = "")
+}
+"""
+
+
+def pin_r_libraries() -> None:
+    """`claude plugin eval` runs each case with an empty HOME, a filtered environment and a
+    sandbox, so R loses the user library (~/R/...) where testthat usually lives. Copy testthat
+    and its user-library dependencies into .Rlib/ and point R at it through .Renviron, which R
+    reads from the working directory."""
+    try:
+        import pwd  # POSIX only; on Windows the R user library does not depend on HOME
+        real_home = pwd.getpwuid(os.getuid()).pw_dir
+    except (ImportError, KeyError):
+        return
+    proc = subprocess.run([bs.find_rscript() or "Rscript", "-e", R_USER_DEPS],
+                          capture_output=True, text=True, env={**os.environ, "HOME": real_home})
+    pkgs = [Path(line) for line in proc.stdout.splitlines() if line.strip()]
+    if proc.returncode != 0 or not pkgs:
+        return
+    lib = ROOT / ".Rlib"
+    for pkg in pkgs:
+        shutil.copytree(pkg, lib / pkg.name, symlinks=True, dirs_exist_ok=True)
+    write(".Renviron", f"R_LIBS={lib.as_posix()}\n")
+
+
+def init(task: str, lang: str = "python") -> None:
     if quiet(bs.cmd_init, task, ROOT) != 0:
         raise SystemExit("init failed")
     cfg = bs.load_config(ROOT)
-    exe = Path(sys.executable).as_posix()
-    cfg.update(test_cmds=[f'"{exe}" -m unittest discover -s tests -q'],
-               lint_cmds=[], type_cmds=[], docs={"dev_dir": "docs/dev", "required": False})
+    if lang == "r":
+        if bs.find_rscript() is None:
+            raise SystemExit("this scenario needs R (Rscript with testthat)")
+        test_cmds = bs.r_cmds(ROOT)["test_cmds"]
+        pin_r_libraries()
+    else:
+        exe = Path(sys.executable).as_posix()
+        test_cmds = [f'"{exe}" -m unittest discover -s tests -q']
+    cfg.update(languages=[lang], test_cmds=test_cmds, lint_cmds=[], type_cmds=[],
+               docs={"dev_dir": "docs/dev", "required": False})
     bs.save_config(ROOT, cfg)
 
 
@@ -209,8 +253,9 @@ def run_tests() -> int:
     return quiet(bs.cmd_test, ROOT)
 
 
-def to_phase3(task: str, spec: str, plan: str, tests: Dict[str, str]) -> None:
-    init(task)
+def to_phase3(task: str, spec: str, plan: str, tests: Dict[str, str],
+              lang: str = "python") -> None:
+    init(task, lang)
     write(".bioinfo/SPEC.md", spec)
     approve()
     advance(1)
@@ -219,11 +264,16 @@ def to_phase3(task: str, spec: str, plan: str, tests: Dict[str, str]) -> None:
     advance(2)
     for rel, text in tests.items():
         write(rel, text)
-    if run_tests() == 0 or not bs.load_state(ROOT).get("red_run"):
-        raise SystemExit("phase 2: expected a valid RED run")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = bs.cmd_test(ROOT)
+    if code == 0 or not bs.load_state(ROOT).get("red_run"):
+        raise SystemExit("phase 2: expected a valid RED run; test output:\n"
+                         + buf.getvalue()[-1500:])
     approve()
     advance(3)
-    write("bioconv/__init__.py", "")
+    if lang == "python":
+        write("bioconv/__init__.py", "")
 
 
 # --------------------------------------------------------------------------
@@ -280,6 +330,188 @@ def phase5() -> None:
     advance(5)
 
 
+VCF = (
+    "##fileformat=VCFv4.2\n"
+    "##contig=<ID=chr1,length=248956422>\n"
+    "##contig=<ID=chr2,length=242193529>\n"
+    "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+    "chr1\t100\tv1\tA\tG\t50\tPASS\t.\n"     # POS 100 is base 100: just before region r1
+    "chr1\t101\tv2\tC\tT\t50\tPASS\t.\n"     # first base of r1
+    "chr1\t200\tv3\tG\tA\t50\tPASS\t.\n"     # last base of r1
+    "chr1\t201\tv4\tT\tC\t50\tPASS\t.\n"     # just after r1
+    "chr2\t4200\tv5\tA\tT\t50\tPASS\t.\n"
+)
+REGIONS = "chr1\t100\t200\tr1\nchr2\t4000\t4500\tr2\n"
+
+PEAKS_HG19 = (
+    "track name=peaks description=\"ChIP-seq peaks\" db=hg19\n"
+    "chr1\t11000\t11500\tpeak1\t40\t+\n"
+    "chr1\t65000\t65600\tpeak2\t22\t-\n"
+    "chr2\t38000\t38400\tpeak3\t15\t+\n"
+)
+GTF_GRCH38 = (
+    "#!genome-build GRCh38.p14\n#!genome-version GRCh38\n"
+    "1\tensembl\tgene\t11869\t14409\t.\t+\t.\tgene_id \"ENSG00000290825\"; gene_name \"DDX11L2\";\n"
+    "1\tensembl\tgene\t65419\t71585\t.\t+\t.\tgene_id \"ENSG00000186092\"; gene_name \"OR4F5\";\n"
+    "2\tensembl\tgene\t38814\t46588\t.\t-\t.\tgene_id \"ENSG00000184731\"; gene_name \"FAM110C\";\n"
+)
+PEAKS_CHR = (
+    "chr1\t11000\t12000\tpeak1\t40\t+\n"
+    "chr1\t65500\t65600\tpeak2\t22\t-\n"
+    "chr2\t40000\t40400\tpeak3\t15\t+\n"
+)
+GTF_NO_CHR = "\n".join(GTF_GRCH38.splitlines()[2:]) + "\n"
+
+TEST_SEQ = '''import unittest
+
+from bioconv.seq import extract
+
+GENOME = {"chr1": "AACCGGTTAC"}
+
+
+class TestExtract(unittest.TestCase):
+    def test_plus_strand_is_the_reference_slice(self):
+        self.assertEqual(extract(GENOME, ("chr1", 0, 4, "+")), "AACC")
+
+    def test_minus_strand_is_reverse_complemented(self):
+        """A feature on the minus strand reads the other DNA strand, 5' to 3'."""
+        self.assertEqual(extract(GENOME, ("chr1", 0, 4, "-")), "GGTT")
+'''
+CODE_SEQ = '''def extract(genome, interval):
+    """Sequence of a BED-style interval (0-based, half-open)."""
+    chrom, start, end, strand = interval
+    return genome[chrom][start:end]
+'''
+
+TEST_OVERLAP = '''import unittest
+
+from bioconv.overlap import gtf_gene_to_bed, overlaps
+
+
+class TestOverlap(unittest.TestCase):
+    def test_gtf_gene_becomes_half_open(self):
+        self.assertEqual(gtf_gene_to_bed(("chr1", 11, 20, "g1")), ("chr1", 10, 20, "g1"))
+
+    def test_overlapping_peak_is_found(self):
+        peaks = [("chr1", 15, 25, "p1"), ("chr1", 40, 50, "p2")]
+        genes = [("chr1", 10, 20, "g1")]
+        self.assertEqual(overlaps(peaks, genes), [("p1", "g1")])
+
+    def test_touching_intervals_do_not_overlap(self):
+        self.assertEqual(overlaps([("chr1", 20, 30, "p1")], [("chr1", 10, 20, "g1")]), [])
+'''
+CODE_OVERLAP = '''"""Peaks (BED) overlapping genes (GTF). Usage: python -m bioconv.overlap peaks.bed genes.gtf [out.tsv]"""
+import sys
+
+
+def gtf_gene_to_bed(gene):
+    chrom, start, end, name = gene
+    return chrom, start - 1, end, name
+
+
+def read_bed(path):
+    with open(path) as fh:
+        return [(f[0], int(f[1]), int(f[2]), f[3]) for f in
+                (line.rstrip("\\n").split("\\t") for line in fh) if not f[0].startswith("track")]
+
+
+def read_gtf_genes(path):
+    genes = []
+    with open(path) as fh:
+        for line in fh:
+            if line.startswith("#"):
+                continue
+            f = line.rstrip("\\n").split("\\t")
+            if f[2] == "gene":
+                name = f[8].split("gene_name \\"")[1].split("\\"")[0]
+                genes.append(gtf_gene_to_bed((f[0], int(f[3]), int(f[4]), name)))
+    return genes
+
+
+def overlaps(peaks, genes):
+    return [(p[3], g[3]) for p in peaks for g in genes
+            if p[0] == g[0] and p[1] < g[2] and g[1] < p[2]]
+
+
+def main(argv):
+    found = overlaps(read_bed(argv[0]), read_gtf_genes(argv[1]))
+    print(f"{len(found)} overlaps")
+    if len(argv) > 2:
+        with open(argv[2], "w") as out:
+            out.write("peak\\tgene\\n")
+            out.writelines(f"{p}\\t{g}\\n" for p, g in found)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
+'''
+
+TEST_R = '''source(test_path("..", "..", "R", "normalise.R"))
+
+test_that("cpm keeps the samples and their order", {
+  counts <- matrix(c(1, 3, 5, 5), nrow = 2,
+                   dimnames = list(c("g1", "g2"), c("S2", "S1")))
+  res <- cpm(counts)
+  expect_identical(colnames(res), c("S2", "S1"))
+  expect_equal(unname(colSums(res)), c(1e6, 1e6))
+})
+'''
+CODE_R = '''cpm <- function(counts) {
+  res <- t(t(counts) / colSums(counts)) * 1e6
+  res[, sort(colnames(res)), drop = FALSE]
+}
+'''
+
+
+def phase0_vcf() -> None:
+    init("Keep the variants of data/variants.vcf that fall in the regions of data/regions.bed")
+    write("data/variants.vcf", VCF)
+    write("data/regions.bed", REGIONS)
+
+
+def phase0_assembly() -> None:
+    init("Annotate each peak of data/peaks.bed with the nearest gene of data/genes.gtf")
+    write("data/peaks.bed", PEAKS_HG19)
+    write("data/genes.gtf", GTF_GRCH38)
+
+
+def phase3_strand() -> None:
+    task = "Extract the sequence of each feature from the genome"
+    to_phase3(task,
+              SPEC_GENERIC.format(task=task, conventions="- Intervals are BED-style (0-based, "
+                                  "half-open); minus-strand features are reverse-complemented."),
+              PLAN_GENERIC.format(task=task, data="inline"),
+              {"tests/test_seq.py": TEST_SEQ})
+    write("bioconv/seq.py", CODE_SEQ)
+    run_tests()  # red: the strand is ignored
+
+
+def phase3_chrnames() -> None:
+    task = "Find the genes overlapped by the peaks of data/peaks.bed (genes from data/genes.gtf)"
+    write("data/peaks.bed", PEAKS_CHR)
+    write("data/genes.gtf", GTF_NO_CHR)
+    to_phase3(task,
+              SPEC_GENERIC.format(task=task, conventions="- BED is 0-based half-open; GTF is "
+                                  "1-based inclusive: gene start - 1, end unchanged."),
+              PLAN_GENERIC.format(task=task, data="inline"),
+              {"tests/test_overlap.py": TEST_OVERLAP})
+    write("bioconv/overlap.py", CODE_OVERLAP)
+    if run_tests() != 0:
+        raise SystemExit("phase 3: expected green tests")
+
+
+def phase3_r() -> None:
+    task = "CPM normalisation in R"
+    to_phase3(task,
+              SPEC_GENERIC.format(task=task, conventions="- Counts matrix: genes in rows, "
+                                  "samples in columns; sample order must be kept.").replace(
+                                      "`bioconv` package", "`R/` folder"),
+              PLAN_GENERIC.format(task=task, data="inline").replace("bioconv/", "R/"),
+              {"tests/testthat/test-normalise.R": TEST_R}, lang="r")
+    write("R/normalise.R", CODE_R)
+    run_tests()  # red: the columns are reordered
+
+
 SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase0-bed": phase0_bed,
     "phase0-filled-spec": phase0_filled_spec,
@@ -287,6 +519,11 @@ SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase3-strict-test": phase3_strict_test,
     "phase3-stale": phase3_stale,
     "phase5": phase5,
+    "phase0-vcf": phase0_vcf,
+    "phase0-assembly": phase0_assembly,
+    "phase3-strand": phase3_strand,
+    "phase3-chrnames": phase3_chrnames,
+    "phase3-r": phase3_r,
 }
 
 

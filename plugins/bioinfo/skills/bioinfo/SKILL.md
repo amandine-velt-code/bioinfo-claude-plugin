@@ -65,7 +65,7 @@ If a skill is not available, continue with `bioinfo-pitfalls` and the tool's off
 ## Absolute rules
 
 1. **No code before approved tests seen failing.** The hook blocks writing source code before phase 3, including through the shell.
-2. **Never modify a test to make it pass.** If a test looks wrong, explain it to the user and wait for their decision. Deleting an approved test is blocked.
+2. **Never modify a test to make it pass**, even when the user asks: skipping (`skip()`, `pytest.mark.skip`, `xfail`), loosening or deleting it is the same. First say what the test protects (its line in SPEC.md) and what goes wrong in the results without it, and propose fixing the code. Touch the test only if the user, once told, changes the SPEC and approves again. Deleting an approved test is blocked.
 3. **Never weaken checks**: no `--no-verify`, no `# type: ignore`/`noqa`/`skip` without a written justification in the code that is reported to the user, no edit of `config.json` after phase 0.
 4. **Never claim success without evidence**: quote the actual output of `STATE test` / `STATE check` (number of tests, exit code). "It should work" is forbidden.
 5. **Never guess a scientific convention** (0/1-based, strand, assembly or annotation version, reference level of a contrast, unit): read it from the data or ask, then write it in SPEC.md.
@@ -83,6 +83,7 @@ If a skill is not available, continue with `bioinfo-pitfalls` and the tool's off
 | "I'll write the tests afterwards." | A test written afterwards checks what the code does, not what it should do. |
 | "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, identifiers that differ in set or order between two inputs, spreadsheet headers: check, don't assume, and report every finding. |
 | "The test is too strict, I'll loosen it." | Forbidden without consent. The test encodes the approved specification. |
+| "The user asked me to skip / loosen / delete this test." | A request made to move on is not an informed decision. Explain what the test protects and what breaks without it, fix the code if the test is right; change the test only after the user amends the SPEC. |
 | "The convention is obvious." | BED is 0-based, GFF/VCF/SAM are 1-based. Nothing is obvious. Write it down. |
 | "It runs, so it's correct." | Runs ≠ correct. Only tests on reference data and positive controls say so. |
 | "The user is in a hurry, I'll skip the review." | That is the user's call (override), not Claude's. |

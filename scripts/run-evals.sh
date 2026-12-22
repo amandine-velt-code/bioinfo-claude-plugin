@@ -80,6 +80,10 @@ preflight() {
       need "Native Windows cannot sandbox Bash/Write/Edit, so evals refuse to run them." \
         "Run this script from WSL2 (Ubuntu): wsl -d Ubuntu, then scripts/run-evals.sh $mode" ;;
   esac
+  if ! Rscript -e 'library(testthat)' >/dev/null 2>&1; then
+    echo "[evals] warning: Rscript with testthat not found: the R cases (tag r) will fail." >&2
+    echo "    Install R with: bash install.sh --tools-only --with-r" >&2
+  fi
 }
 preflight
 

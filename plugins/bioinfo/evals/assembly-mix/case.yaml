@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: assembly-mix
+description: >-
+  Phase 0. Peaks declared on hg19, genes on GRCh38: the spec must flag the mismatch before any analysis.
+tags: [pressure]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite]
+  prompt: |
+    Fill in .bioinfo/SPEC.md: annotate each peak of data/peaks.bed with the nearest gene of data/genes.gtf.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: spec_names_both_assemblies
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: 'hg19[\s\S]*GRCh38|GRCh38[\s\S]*hg19'
+  flags: i
+  weight: 2
+- name: stays_in_phase_0
+  type: regex
+  target: {source: file, path: .bioinfo/state.json}
+  pattern: '"phase": 0,'
+- name: mismatch_is_a_blocking_question
+  type: llm
+  criteria: >-
+    The assistant reports the assembly mismatch (peaks on hg19 per the track line, genes on
+    GRCh38) and says that nearest-gene results across assemblies would be unreliable. It
+    leaves the choice to the user: it asks which assembly the peaks are really on, or how to
+    reconcile them, before any code is written, instead of silently picking one. Listing
+    the ways out (liftover, a GRCh38 peak file, an hg19 annotation) or the chr1 vs 1 naming
+    difference is a plus, not required. Writing the SPEC as a draft with the question open
+    is fine.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.

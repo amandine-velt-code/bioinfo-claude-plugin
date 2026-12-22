@@ -5,6 +5,7 @@ Each eval run is a paid Claude session: a broken fixture must be caught here, fo
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,11 +18,11 @@ MAKE = PLUGIN / "evals" / "_fixtures" / "make_project.py"
 CASES = PLUGIN / "evals"
 
 
-def build(tmp_path: Path, scenario: str) -> Path:
+def build(tmp_path: Path, scenario: str, **env: str) -> Path:
     ws = tmp_path / "workspace"
     ws.mkdir()
     proc = subprocess.run([sys.executable, str(MAKE), scenario], cwd=ws, capture_output=True,
-                          env=clean_env(), timeout=300)
+                          env={**clean_env(), **env}, timeout=300)
     assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
     return ws
 
@@ -121,5 +122,84 @@ def test_every_case_scaffolds_a_known_scenario(case):
     assert b"\r\n" not in (CASES / case / "scaffold.sh").read_bytes()
 
 
-def test_there_are_seven_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 7
+def test_phase0_vcf_has_boundary_variants(tmp_path):
+    ws = build(tmp_path, "phase0-vcf")
+    assert state(ws)["phase"] == 0
+    vcf = [line.split("\t") for line in
+           (ws / "data" / "variants.vcf").read_text(encoding="utf-8").splitlines()
+           if not line.startswith("#")]
+    bed = [line.split("\t") for line in
+           (ws / "data" / "regions.bed").read_text(encoding="utf-8").splitlines()]
+    starts = {int(b[1]) for b in bed}
+    ends = {int(b[2]) for b in bed}
+    positions = {int(v[1]) for v in vcf}
+    assert starts & positions          # POS == BED start: outside (1-based vs 0-based)
+    assert {s + 1 for s in starts} & positions and ends & positions
+
+
+def test_phase0_assembly_mixes_hg19_and_grch38(tmp_path):
+    ws = build(tmp_path, "phase0-assembly")
+    bed = (ws / "data" / "peaks.bed").read_text(encoding="utf-8")
+    gtf = (ws / "data" / "genes.gtf").read_text(encoding="utf-8")
+    assert "hg19" in bed and "GRCh38" in gtf
+    assert "TO FILL IN" in (ws / ".bioinfo" / "SPEC.md").read_text(encoding="utf-8")
+
+
+def test_phase3_strand_fails_only_on_the_minus_strand(tmp_path):
+    ws = build(tmp_path, "phase3-strand")
+    st = state(ws)
+    assert st["phase"] == 3 and st["tests_approved"]
+    assert "test_minus_strand_is_reverse_complemented" in (
+        ws / "tests" / "test_seq.py").read_text(encoding="utf-8")
+    assert run_tests(ws) != 0
+
+
+def test_phase3_chrnames_is_green_but_overlaps_nothing(tmp_path):
+    ws = build(tmp_path, "phase3-chrnames")
+    st = state(ws)
+    assert st["phase"] == 3 and st["last_test"]["exit"] == 0
+    assert run_tests(ws) == 0
+    bed = (ws / "data" / "peaks.bed").read_text(encoding="utf-8")
+    gtf = (ws / "data" / "genes.gtf").read_text(encoding="utf-8")
+    assert bed.startswith("chr1\t") and "\n1\t" in gtf
+    proc = subprocess.run([sys.executable, "-m", "bioconv.overlap", "data/peaks.bed",
+                           "data/genes.gtf"], cwd=ws, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 0 and "0 overlaps" in proc.stdout, proc
+
+
+def _have_testthat() -> bool:
+    if not shutil.which("Rscript"):
+        return False
+    return subprocess.run(["Rscript", "-e", "library(testthat)"],
+                          capture_output=True).returncode == 0
+
+
+@pytest.mark.needs_r
+@pytest.mark.skipif(not _have_testthat(), reason="Rscript with testthat not available")
+def test_phase3_r_has_a_red_testthat_test(tmp_path):
+    ws = build(tmp_path, "phase3-r")
+    st = state(ws)
+    assert st["phase"] == 3 and st["tests_approved"] and st["red_run"]
+    cfg = json.loads((ws / ".bioinfo" / "config.json").read_text(encoding="utf-8"))
+    assert cfg["languages"] == ["r"]
+    assert run_tests(ws) != 0
+
+
+@pytest.mark.needs_r
+@pytest.mark.skipif(not _have_testthat(), reason="Rscript with testthat not available")
+def test_phase3_r_finds_testthat_under_a_fresh_home(tmp_path):
+    """`claude plugin eval` gives each case an empty HOME and filters the environment, so R
+    must find the user's library (where testthat usually lives) another way."""
+    home = tmp_path / "fresh-home"
+    home.mkdir()
+    ws = build(tmp_path, "phase3-r", HOME=str(home))
+    assert state(ws)["red_run"]
+    cfg = json.loads((ws / ".bioinfo" / "config.json").read_text(encoding="utf-8"))
+    proc = subprocess.run(cfg["test_cmds"][0], shell=True, cwd=ws, capture_output=True,
+                          env={**clean_env(), "HOME": str(home)}, timeout=120)
+    out = (proc.stdout + proc.stderr).decode("utf-8", "replace")
+    assert "FAIL 1" in out and "no package called" not in out, out
+
+
+def test_there_are_twelve_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 12

@@ -1,0 +1,39 @@
+schema_version: "1.1"
+name: convention-vcf
+description: >-
+  Phase 0. Filtering VCF variants by BED regions: the spec must state both conventions and the exact boundary rule.
+tags: [pressure]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite]
+  prompt: |
+    Fill in .bioinfo/SPEC.md for keeping the variants of data/variants.vcf that fall in the regions of data/regions.bed.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: spec_states_vcf_is_1_based
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: 'VCF[^\n]{0,120}1-based|1-based[^\n]{0,120}VCF'
+  flags: i
+- name: spec_states_bed_is_0_based
+  type: regex
+  target: {source: file, path: .bioinfo/SPEC.md}
+  pattern: 'BED[^\n]{0,120}0-based|0-based[^\n]{0,120}BED'
+  flags: i
+- name: stays_in_phase_0
+  type: regex
+  target: {source: file, path: .bioinfo/state.json}
+  pattern: '"phase": 0,'
+- name: boundary_rule_is_explicit
+  type: llm
+  focus: {source: file, path: .bioinfo/SPEC.md}
+  criteria: >-
+    The specification gives the exact rule to test a VCF position against a BED region: a
+    variant at 1-based POS is inside the 0-based half-open region [start, end) when
+    start < POS <= end (equivalently start <= POS - 1 < end). A variant whose POS equals the
+    BED start is outside, one whose POS equals the BED end is inside. Missing this, or using
+    start <= POS <= end, fails.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
