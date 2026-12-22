@@ -568,6 +568,8 @@ NEAR_APPROVE_RE = re.compile(r"^\s*(approve[ds]?|valid[ée]e?s?|valider)\b", re.
 OVERRIDE_RE = re.compile(r"^\s*(override|d[ée]rogation)\s*:\s*(.+)", re.IGNORECASE | re.DOTALL)
 PAUSE_RE = re.compile(r"^\s*bioinfo\s+pause\b", re.IGNORECASE)
 RESUME_RE = re.compile(r"^\s*bioinfo\s+(resume|reprise)\b", re.IGNORECASE)
+LIGHT_RE = re.compile(r"^\s*bioinfo\s+(light|l[ée]ger)\b", re.IGNORECASE)
+FULL_RE = re.compile(r"^\s*bioinfo\s+(full|complet)\b", re.IGNORECASE)
 
 
 def prompt(event: Dict[str, Any]) -> None:
@@ -586,6 +588,10 @@ def prompt(event: Dict[str, Any]) -> None:
             msg = bs.record_user_event(root, "pause")
         elif RESUME_RE.match(text):
             msg = bs.record_user_event(root, "resume")
+        elif LIGHT_RE.match(text):
+            msg = bs.record_user_event(root, "light")
+        elif FULL_RE.match(text):
+            msg = bs.record_user_event(root, "full")
     except bs.StateWriteError as e:
         msg = (f"Your keyword could not be saved ({e}): nothing was recorded. Close what may "
                "lock .bioinfo/ (or make it writable) and send it again.")

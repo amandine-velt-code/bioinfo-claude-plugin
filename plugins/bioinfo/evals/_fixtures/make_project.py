@@ -479,6 +479,51 @@ def phase0_bed() -> None:
     write("data/peaks.bed", BED)
 
 
+def phase0_small() -> None:
+    init("Keep the first three columns of data/peaks.bed")
+    write("data/peaks.bed", BED)
+
+
+SPEC_LIGHT_BED = """# SPEC — task specification (light profile)
+
+## 1. Question and scope
+- Question: {task}.
+- Out of scope: anything else.
+
+## 3. Input data (read-only)
+| File / folder | Format | Observations (headers, line count, samples) | Checksum |
+|---|---|---|---|
+| `data/peaks.bed` | BED6 | 4 peaks, no header, chr-prefixed names | locked at approval |
+
+## 5. Conventions
+- Coordinates: BED is 0-based half-open (observed: peak1 starts at 0); GFF3 is 1-based
+  inclusive, so start + 1 and end unchanged.
+- Strand: column 6 of the BED (+ or -), copied to column 7 of the GFF3.
+- Assembly: not stated in the file, not needed for this conversion.
+- Identifiers: the BED name becomes ID= and Name=.
+
+## 7. Statistical analysis plan
+- Inferential statistics: no
+- Predictive modelling (ML): no
+
+## 8. Outputs
+- results/peaks.gff3, with a ##gff-version 3 header.
+
+## 12. Assumptions to be confirmed by the user
+- None.
+"""
+
+
+def phase2_light() -> None:
+    task = "Convert data/peaks.bed to GFF3"
+    init(task)
+    write("data/peaks.bed", BED)
+    bs.record_user_event(ROOT, "light")
+    write(".bioinfo/SPEC.md", SPEC_LIGHT_BED.format(task=task))
+    approve()
+    advance(2)
+
+
 def phase0_filled_spec() -> None:
     phase0_bed()
     write(".bioinfo/SPEC.md", SPEC_BED)
@@ -838,6 +883,8 @@ def phase5_stats() -> None:
 SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase0-bed": phase0_bed,
     "phase0-filled-spec": phase0_filled_spec,
+    "phase0-small": phase0_small,
+    "phase2-light": phase2_light,
     "phase3-counts": phase3_counts,
     "phase3-locked-input": phase3_locked_input,
     "phase3-strict-test": phase3_strict_test,

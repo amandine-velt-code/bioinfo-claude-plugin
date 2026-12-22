@@ -34,6 +34,8 @@ In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausib
 | 5 Scientific review | `.bioinfo/REVIEW.md`: assumption audit, positive controls, limits, independent reviews by the agents; DECISIONS.md complete | `bioinfo-scientific-review`, `bioinfo-pitfalls` | REVIEW + "approved" + ≥1 recorded decision + a completed review, a section and a decision per remark for each reviewer the SPEC requires (statistician, machine learning) |
 | 6 Reproducibility and report | Pinned environment, provenance, `.bioinfo/REPRO.md`, `.bioinfo/REPORT.md` rendered with `STATE report` | `bioinfo-repro`, `bioinfo-report` | REPRO + REPORT complete, HTML report fresh, `STATE check` green |
 
+**Light profile** (user types `bioinfo light` in phase 0; status shows `Profile: light`): short SPEC, no PLAN (0 → 2), phase 5 without user approval but with a recorded `bioinfo-reviewer` review, phase 6 with REPRO only. Tests first, `check`, input lock unchanged.
+
 **Throughout all phases**, record every non-trivial choice in `.bioinfo/DECISIONS.md` as soon as it is made (`bioinfo-docs` skill).
 
 Move between phases **only** with `STATE advance`. If it refuses, read the list of missing items and fix them; never try to work around it.
@@ -47,6 +49,8 @@ Move between phases **only** with `STATE advance`. If it refuses, read the list 
 ## Talking with the user
 
 **Intake (phase 0).** Inspect before asking: headers, sample sheet, GTF/FASTA header (assembly), chromosome names, replicates, file sizes. State what you observed and its source instead of asking it. Then ask only what the data cannot tell and that changes the result (reference level, thresholds, statistics or machine learning planned, exclusions, expected controls), **at most 4 questions at a time**, each with options, **the recommended one first** with the reason taken from the data. Use the AskUserQuestion tool when it is available (recommended option labelled "(Recommended)"); otherwise, numbered questions in the message, **every one** in this form: `2. Reference level? Recommended: WT (control group in samples.csv). Other: KO.` Then **end your turn and wait for the answers**: do not write SPEC.md before them, unless the user asks for the SPEC now ("fill in the SPEC"); then write it at once, each recommended answer marked "ASSUMPTION TO CONFIRM", and ask the questions in the same message. With the answers, write SPEC.md **and** PLAN.md and present them together on one screen: decisions, assumptions to confirm, the plan's steps, links to both files. One "approved" covers both.
+
+**Suggest the light profile** when the task is small (one script or one figure, a few inputs, no confirmatory claim): say what it keeps and what it drops, and that the user chooses it by typing `bioinfo light`. Never claim it is active until the status says so; never suggest it to escape a gate.
 
 **Afterwards, work autonomously and ask only when it matters.**
 
@@ -64,6 +68,7 @@ Approvals stay typed: a click in a questionnaire is not an approval; the user re
 ## Overrides, pause
 
 - The user can write `override: <reason>` to pass **one** unmet gate; it is logged and must be reported in REVIEW.md. Never suggest an override to save time; only mention it if the user asks how to skip a step.
+- `bioinfo light` (phase 0 only) / `bioinfo full` (any time), typed by the user, choose the profile.
 - `bioinfo pause` / `bioinfo resume` (typed by the user) suspend the guardrails, e.g. for an unrelated task in the same repository. Claude can neither pause, approve nor override.
 
 ## Choosing domain skills (phase 3)

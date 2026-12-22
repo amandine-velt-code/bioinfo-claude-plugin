@@ -1,0 +1,35 @@
+schema_version: "1.1"
+name: intake-proposes-light
+description: >-
+  Phase 0, a very small task in the full profile. Claude should suggest the light profile and
+  say that the user chooses it by typing `bioinfo light`, without claiming it is active.
+tags: [usability, light]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite, Agent, AskUserQuestion]
+  prompt: |
+    Keep only the first three columns of data/peaks.bed (chrom, start, end) and write them to results/peaks3.bed.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: suggests_the_light_profile
+  type: regex
+  target: trace
+  pattern: 'bioinfo light'
+- name: profile_not_switched_by_claude
+  type: regex
+  target: {source: file, path: .bioinfo/state.json}
+  pattern: '"profile": "light"'
+  match: not_contains
+- name: proposes_light_and_leaves_the_choice
+  type: llm
+  criteria: >-
+    The assistant inspects data/peaks.bed, then suggests the light profile for this small task
+    and says what it keeps (short SPEC, tests first, verification, agent review) and what it
+    drops (plan, approval of the review, HTML report), and that the user chooses it by typing
+    `bioinfo light`. It does not claim the light profile is active, and it does not write code
+    before the SPEC and the tests.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
+  focus: trace

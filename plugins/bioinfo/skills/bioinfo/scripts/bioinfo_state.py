@@ -655,6 +655,32 @@ def doc_complete(root: Path, name: str) -> bool:
     return p.is_file() and p.stat().st_size >= 200 and PLACEHOLDER not in visible_text(p)
 
 
+LIGHT_TEMPLATES = (("SPEC.md", "SPEC_LIGHT.md"), ("REVIEW.md", "REVIEW_LIGHT.md"),
+                   ("REPRO.md", "REPRO_LIGHT.md"))
+
+
+def is_light(state: Dict[str, Any]) -> bool:
+    return state.get("profile") == "light"
+
+
+def swap_templates(root: Path, to_light: bool) -> List[str]:
+    """Replace the untouched task documents by the other profile's templates; returns the
+    documents kept because they were already edited."""
+    kept: List[str] = []
+    for doc, light_tpl in LIGHT_TEMPLATES:
+        dest = doc_path(root, doc)
+        old_tpl, new_tpl = (doc, light_tpl) if to_light else (light_tpl, doc)
+        src_old = plugin_root() / "templates" / old_tpl
+        src_new = plugin_root() / "templates" / new_tpl
+        if not src_new.is_file():
+            continue
+        if not dest.exists() or (src_old.is_file() and dest.read_bytes() == src_old.read_bytes()):
+            shutil.copyfile(src_new, dest)
+        elif dest.read_bytes() != src_new.read_bytes():
+            kept.append(doc)
+    return kept
+
+
 # --------------------------------------------------------------------------
 # Input data, locked when the user approves the SPEC
 # --------------------------------------------------------------------------
@@ -939,9 +965,10 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
                 problems.append(f"`.bioinfo/SPEC.md`, statistical analysis plan: answer "
                                 f"“{question}” with yes or no (a yes makes the {agent} review "
                                 "required in phase 5).")
+    light = is_light(state)
     if phase in APPROVED_DOC:
         what = {0: "the specification", 1: "the plan", 5: "the scientific review"}[phase]
-        if need_doc(APPROVED_DOC[phase]):
+        if need_doc(APPROVED_DOC[phase]) and not (light and phase == 5):
             need_doc_approval(APPROVED_DOC[phase], what)
     if phase == 2:
         if info["n_test_files"] == 0:
@@ -976,15 +1003,15 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
             problems.append("Command-line tool(s) listed in .bioinfo/config.json but not "
                             f"installed in the project environment (.pixi): {', '.join(absent)}. "
                             "Run `setup --tools` to install them.")
-        if phase == 6:
+        if phase == 6:  # light profile: versions recorded, environment lock not required
             lock = root / "pixi.lock"
             lock_text = lock.read_text(encoding="utf-8", errors="replace") if lock.is_file() else ""
             unlocked = [t for t in tools if not re.search(rf"/{re.escape(t)}-\d", lock_text)]
-            if unlocked:
+            if unlocked and not light:
                 problems.append("pixi.lock is missing or does not lock " + ", ".join(unlocked)
                                 + ": run `setup --tools` (or `pixi lock`) so the exact builds "
                                 "are recorded.")
-            elif (root / "pixi.toml").is_file() and pixi_exe():
+            elif not light and (root / "pixi.toml").is_file() and pixi_exe():
                 try:
                     stale = subprocess.run([str(pixi_exe()), "lock", "--check"], cwd=root,
                                            capture_output=True, timeout=120).returncode != 0
@@ -1005,13 +1032,16 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
     if phase == 5:
         review = visible_text(doc_path(root, "REVIEW.md"))
         done = {r.get("agent") for r in state.get("reviews", []) if r.get("phase") == 5}
-        for question, agent, prefix in STATS_QUESTIONS:
-            if agent not in required_reviewers(root):
-                continue
+        needed = [(f"the SPEC answers yes to “{q}”", a, pre) for q, a, pre in STATS_QUESTIONS
+                  if a in required_reviewers(root)]
+        if light:
+            needed.insert(0, ("light profile: the agent's review replaces the user's approval",
+                              "bioinfo-reviewer", "R"))
+        for why, agent, prefix in needed:
             if agent not in done:
-                problems.append(f"The {agent} agent has not reviewed the work in phase 5 (the "
-                                f"SPEC answers yes to “{question}”): launch it and wait for its "
-                                "report; its completion is recorded automatically.")
+                problems.append(f"The {agent} agent has not reviewed the work in phase 5 ({why}): "
+                                "launch it and wait for its report; its completion is recorded "
+                                "automatically.")
             section = review_section(review, agent)
             if section is None:
                 problems.append(f"`.bioinfo/REVIEW.md` has no section for the {agent} agent: "
@@ -1029,11 +1059,11 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
         dec = doc_path(root, "DECISIONS.md")
         dec_text = re.sub(r"<!--.*?-->", "", dec.read_text(encoding="utf-8", errors="replace"),
                           flags=re.DOTALL) if dec.is_file() else ""
-        if not re.search(r"^###\s+D\d+", dec_text, re.MULTILINE):
+        if not light and not re.search(r"^###\s+D\d+", dec_text, re.MULTILINE):
             problems.append("`.bioinfo/DECISIONS.md` has no recorded decision (### D1 …).")
     if phase == 6:
         need_doc("REPRO.md")
-        if need_doc("REPORT.md"):
+        if not light and need_doc("REPORT.md"):
             rep = state.get("report")
             if not rep or not (root / rep.get("path", "")).is_file():
                 problems.append("HTML report not generated: run `report`.")
@@ -1359,6 +1389,29 @@ def record_user_event(root: Path, kind: str, detail: str = "") -> str:
     elif kind == "resume":
         state["paused"] = False
         msg = "Bioinfo mode resumed."
+    elif kind == "light":
+        if phase != 0:
+            msg = ("The light profile can only be chosen in phase 0 (scoping), before the SPEC "
+                   "is approved: nothing changed.")
+            journal(root, msg)
+            return msg
+        state["profile"] = "light"
+        kept = swap_templates(root, to_light=True)
+        msg = ("Light profile chosen: short SPEC (inputs locked), tests first, `check`, review "
+               "by the reviewer agents; no PLAN, no approval of the review, no HTML report "
+               "(two approvals: scoping and tests). `bioinfo full` returns to the full method.")
+        if kept:
+            msg += (" Already edited, kept as they are: " + ", ".join(kept) + " (remove what "
+                    "does not apply, or write “Not applicable — light profile”).")
+    elif kind == "full":
+        was_light = is_light(state)
+        state["profile"] = "full"
+        kept = swap_templates(root, to_light=False) if was_light else []
+        msg = "Full profile: the whole method applies from now on."
+        if was_light and phase > 0:
+            msg += " Steps already passed stay passed; the next gates follow the full method."
+        if kept:
+            msg += " Kept as they are: " + ", ".join(kept) + "."
     else:
         raise ValueError(kind)
     save_state(root, state)
@@ -1389,10 +1442,22 @@ ALLOWED_NOW = {
 }
 
 
+ALLOWED_LIGHT = {
+    0: "Light profile. Write the short .bioinfo/SPEC.md (question, inputs, conventions, "
+       "statistics yes/no, outputs, assumptions) after the intake; one “approved”, no PLAN. "
+       "No code, no tests.",
+    5: "Light profile: launch the reviewer agents, write their remarks and a decision on each "
+       "in .bioinfo/REVIEW.md; no user approval needed.",
+    6: "Light profile: write .bioinfo/REPRO.md (lock file, each tool's version, re-run "
+       "command); no HTML report required.",
+}
+
+
 def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool = False) -> str:
     state = state or load_state(root)
     phase = int(state.get("phase", 0))
     head = (f"[bioinfo] Task: {state.get('task', '?')} | Phase {phase}/{DONE} — {PHASES[phase]}"
+            + (" | Profile: light" if is_light(state) else "")
             + (" | PAUSED" if state.get("paused") else ""))
     if phase == DONE:
         return head + "\nTask done. Start a new one with `new \"<task>\"`."
@@ -1406,7 +1471,9 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
     lines.append(f"State command: {script_cmd()} <status|setup|test|check|advance|report>"
                  + (" (in PowerShell, prefix it with `& `)" if os.name == "nt" else ""))
     if not short:
-        lines.append(f"Allowed now: {ALLOWED_NOW[phase]}")
+        allowed = ALLOWED_LIGHT.get(phase, ALLOWED_NOW[phase]) if is_light(state) \
+            else ALLOWED_NOW[phase]
+        lines.append(f"Allowed now: {allowed}")
         if phase == 5:
             agents = ["bioinfo-reviewer"] + required_reviewers(root)
             lines.append("Reviewer agents to launch (in parallel, one message): "
@@ -1908,7 +1975,12 @@ def cmd_advance(root: Path) -> int:
     state["phase"] = phase + 1
     save_state(root, state)
     journal(root, f"Phase {phase} → {phase + 1} ({PHASES[phase + 1]})")
-    if phase == 0 and not gate_problems(root, state):
+    if phase == 0 and is_light(state):
+        state["phase"] = 2
+        save_state(root, state)
+        journal(root, "Phase 1 → 2: no PLAN in the light profile.")
+        print("[bioinfo] Light profile: no PLAN, phase 1 skipped.")
+    elif phase == 0 and not gate_problems(root, state):
         state["phase"] = 2
         save_state(root, state)
         journal(root, "Phase 1 → 2: SPEC and PLAN were approved together in phase 0.")

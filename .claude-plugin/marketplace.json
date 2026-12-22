@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "Claude Code plugins for rigorous bioinformatics: specification, tests first, verification, scientific review, reproducibility.",
-    "version": "0.10.0"
+    "version": "0.11.0"
   },
   "plugins": [
     {
       "name": "bioinfo",
       "source": "./plugins/bioinfo",
       "description": "Bioinfo mode: 7 gated phases (spec → plan → tests RED → code GREEN → verification → scientific review → reproducibility), hooks that prevent coding before approved tests, enforced developer docs and decision log, a self-contained HTML analysis report, and a fast uv-based project setup.",
-      "version": "0.10.0"
+      "version": "0.11.0"
     }
   ]
 }

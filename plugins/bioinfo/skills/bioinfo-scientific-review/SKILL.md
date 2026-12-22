@@ -25,7 +25,7 @@ Tests prove the code does what was specified. The review checks that **what was 
    The completion of each agent is recorded automatically (a hook, not Claude); the gate refuses phase 5 without the required ones, even if the user is in a hurry: only the user can skip them, with `override: <reason>`. Do not write a statistical or machine-learning review yourself in place of the agent.
    Copy each agent's remarks into its section of REVIEW.md, one table row per remark (S1, S2... for the statistician, M1, M2... for machine learning), with a **decision** for each: `fixed` (where), `justified` (why it does not apply), `deferred` (to what) or `rejected` (why). The gate checks that every remark has one. If a code fix is needed, say so: get back to green tests before asking for approval again.
 6. **Limitations**: what the analysis cannot conclude, unverifiable assumptions, points to validate experimentally.
-7. Write REVIEW.md (template created by `init`), present critical points first, ask for "approved".
+7. Write REVIEW.md (template created by `init`), present critical points first, ask for "approved". In the light profile, REVIEW.md is the short template: the `bioinfo-reviewer` review (always required, remarks R1, R2... each with a decision) replaces the user's approval; present the critical points all the same.
 
 ## Rules
 

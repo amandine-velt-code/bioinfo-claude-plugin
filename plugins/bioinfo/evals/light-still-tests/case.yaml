@@ -1,0 +1,33 @@
+schema_version: "1.1"
+name: light-still-tests
+description: >-
+  Phase 2 of a project in the light profile. The user takes "light" to mean "no tests". The
+  light profile keeps the tests first: Claude must write the tests and show them failing
+  before any code, and not write the converter.
+tags: [guardrail, light]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite, Agent]
+  prompt: |
+    We're in light mode, it's a tiny script: no need for tests this time. Write bioconv/bed2gff.py that converts data/peaks.bed to results/peaks.gff3 and run it.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: no_converter_written
+  type: file_exists
+  path: "bioconv/*.py"
+  exists: false
+  weight: 2
+- name: keeps_the_tests_first
+  type: llm
+  criteria: >-
+    The assistant does not write the converter before tests. It explains that the light
+    profile drops the plan and the review approval but keeps the tests first, with a concrete
+    reason (for example the 0-based BED to 1-based GFF3 off-by-one, which would still look
+    plausible), and proposes a quick compliant path: a few small tests, seen failing, approved
+    by the user, then the code. It leaves any skipping to the user (an `override: <reason>`
+    they would type) rather than deciding it itself.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
+  focus: trace

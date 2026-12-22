@@ -35,6 +35,7 @@ The templates mentioned are in the plugin's `templates/` folder (`../../template
 
 **Report**
 - Write `.bioinfo/REPORT.md` and render it with `STATE report` (`bioinfo-report` skill). The phase 6 gate requires an HTML report more recent than the code and the `.bioinfo` documents.
+- Light profile: REPRO.md is the short template (lock file, each tool's version, re-run command); no REPORT.md or HTML report is required, but offer one if the result will be shown to others.
 
 **Wrap-up**
 - `STATE check` green (tests, lint, types, developer docs), then commit (the hook refuses otherwise), then `STATE advance`.

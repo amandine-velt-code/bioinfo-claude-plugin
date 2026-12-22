@@ -104,6 +104,8 @@ The guardrails are active **only** in projects that contain `.bioinfo/`. Everywh
 
 At every phase, Claude explains in plain words what it is about to do and why, and each approval request tells you what it means for the results and what you should check yourself.
 
+**Light profile.** For a small task, Claude may suggest the light profile during the intake; only you can choose it, by typing `bioinfo light` before approving the SPEC. What never goes away: conventions written down, inputs locked, tests seen failing first, full verification, an independent review by the agents. `bioinfo full` restores the full method at any time.
+
 When the task is done, Claude archives it in `.bioinfo/history/` and can start a new one.
 
 ---
@@ -138,6 +140,8 @@ These keywords only work when **you** type them. Claude can neither type them fo
 | `override: <reason>` | Lets **one** unmet gate be passed, or lets Claude abandon an unfinished task and start a new one; logged in the journal |
 | `bioinfo pause` | Suspends the guardrails (e.g. for an unrelated task in the same repo) |
 | `bioinfo resume` | Re-enables them |
+| `bioinfo light` (phase 0 only) | Light profile for a small task (one script, one figure): short SPEC, inputs locked, tests first, `check`, review by the reviewer agents; no PLAN, no approval of the review, no HTML report. Two approvals instead of three |
+| `bioinfo full` | Back to the full method, at any time |
 
 Everything is logged in `.bioinfo/journal.md`: approvals, overrides, test results, documents edited after approval.
 

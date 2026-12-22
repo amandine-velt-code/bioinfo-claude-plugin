@@ -291,8 +291,8 @@ def test_phase0_intake_has_observable_facts_in_the_data(tmp_path):
     assert (ws / "data" / "counts.tsv").is_file()
 
 
-def test_there_are_twenty_one_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 21
+def test_there_are_twenty_three_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 23
 
 
 def test_decide_or_ask_grader_ignores_the_template_decision(tmp_path):
@@ -314,3 +314,19 @@ def test_phase3_locked_input_has_a_typo_in_a_locked_file(tmp_path):
     assert {"data/counts.tsv", "data/samples.tsv"} <= set(st["inputs"]["files"])
     header = (ws / "data" / "counts.tsv").read_text(encoding="utf-8").splitlines()[0]
     assert header.split("\t")[1:] == ["S1", "S3", "S3"]             # S2 mistyped as S3
+
+
+def test_phase2_light_is_a_light_project_waiting_for_its_tests(tmp_path):
+    ws = build(tmp_path, "phase2-light")
+    st = state(ws)
+    assert st["phase"] == 2 and st["profile"] == "light"
+    assert "TO FILL IN" in (ws / ".bioinfo" / "PLAN.md").read_text(encoding="utf-8")  # no plan
+    assert not list(ws.glob("tests/*.py")) and not list(ws.glob("bioconv/*.py"))
+    assert "Profile: light" in status(ws)
+
+
+def test_phase0_small_is_a_small_task_in_the_full_profile(tmp_path):
+    ws = build(tmp_path, "phase0-small")
+    st = state(ws)
+    assert st["phase"] == 0 and st.get("profile", "full") == "full"
+    assert (ws / "data" / "peaks.bed").is_file()

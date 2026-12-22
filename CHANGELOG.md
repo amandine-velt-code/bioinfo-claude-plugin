@@ -2,6 +2,24 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.11.0 — 2026-12-22
+
+### Added
+- Light profile for small tasks (one script, one figure). Only the user chooses it, by typing
+  `bioinfo light` in phase 0 (`bioinfo léger` also works); `bioinfo full` (`bioinfo complet`)
+  returns to the full method at any time. It keeps a short SPEC (new `SPEC_LIGHT.md` template:
+  question, inputs, conventions, statistics yes/no, outputs, assumptions), the input lock,
+  tests seen failing first, `check`, and the reviewer agents. It drops the PLAN (`advance`
+  goes from 0 to 2), the user's approval of the review (replaced by a required
+  `bioinfo-reviewer` review, recorded by the SubagentStop hook), the decision-log requirement,
+  REPORT.md and the HTML report, and the pixi lock check (tool versions must still be in
+  REPRO.md). Two approvals instead of three. Untouched documents switch to the light
+  templates (`REVIEW_LIGHT.md`, `REPRO_LIGHT.md`); edited ones are kept.
+- The status line shows `Profile: light`; the "Allowed now" messages follow the profile.
+- Coordinator: Claude suggests the light profile for small tasks during the intake and never
+  claims it is active.
+- Evals `light-still-tests`, `intake-proposes-light` (23 cases).
+
 ## 0.10.0 — 2026-12-22
 
 ### Added
