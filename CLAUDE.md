@@ -27,6 +27,8 @@ install.sh                             one-line installer
 plugins/bioinfo/
   .claude-plugin/plugin.json           plugin "bioinfo" (version)
   hooks/hooks.json                     SessionStart, UserPromptSubmit, PreToolUse, Stop → hooks.py
+  hooks/run-hook.sh, run-hook.ps1      find Python ≥ 3.9 and run hooks.py (.ps1: not wired yet,
+                                       see docs/windows-without-git-bash.md)
   skills/bioinfo/scripts/
     bioinfo_state.py                   state engine: phases, gates, init/setup/status/test/check/advance/report/new
     hooks.py                           guardrails (exit 2 = block), user keywords

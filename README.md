@@ -192,7 +192,7 @@ Besides the test suite (`tests/`), the plugin ships behavioural evaluations in `
 - The hooks protect against agent **drift**, not against deliberate circumvention: shell write detection is heuristic. The final independent safeguard is `pre-commit` plus CI (templates provided).
 - Scientific quality depends on the specification and tests you approve: actually read them.
 - Built for Claude Code; the hooks do not apply in the Claude web app.
-- On Windows the hooks need Git Bash (`sh`). Without it, Claude Code runs hooks in PowerShell, where they fail without blocking anything: install Git for Windows.
+- On Windows the hooks need Git Bash (`sh`). Without it, Claude Code runs hooks in PowerShell, where they fail without blocking anything: install Git for Windows. A PowerShell launcher is ready but not yet wired in; see [docs/windows-without-git-bash.md](docs/windows-without-git-bash.md).
 
 ---
 

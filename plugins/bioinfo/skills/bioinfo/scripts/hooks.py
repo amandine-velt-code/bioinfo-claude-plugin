@@ -47,7 +47,7 @@ def read_event() -> Dict[str, Any]:
     """Decode stdin as UTF-8 whatever the console code page (cp1252 on Windows)."""
     try:
         raw = sys.stdin.buffer.read()
-        return json.loads(raw.decode("utf-8", errors="replace") or "{}")
+        return json.loads(raw.decode("utf-8-sig", errors="replace") or "{}")
     except (ValueError, OSError):
         return {}
 

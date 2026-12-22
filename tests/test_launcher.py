@@ -106,3 +106,10 @@ def test_hooks_json_uses_the_launcher_for_every_hook():
 
 def test_launcher_has_lf_line_endings():
     assert b"\r\n" not in LAUNCHER.read_bytes()
+
+
+def test_powershell_launcher_is_ascii_with_lf_line_endings():
+    """Windows PowerShell 5.1 reads BOM-less scripts in the ANSI code page."""
+    data = (LAUNCHER.parent / "run-hook.ps1").read_bytes()
+    data.decode("ascii")
+    assert b"\r\n" not in data

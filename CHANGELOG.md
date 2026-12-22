@@ -2,7 +2,7 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2026-12-22
 
 ### Added
 - HTML report: results per test of the last verification (passed, failed, skipped, time),
@@ -16,8 +16,16 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
 - `bioinfo-pitfalls`: in-depth references for single-cell RNA-seq (`single-cell.md`), variant
   calling (`variant-calling.md`) and metabolomics (`metabolomics.md`), with checklist items;
   the scientific review and the reviewer agent use them.
+- `hooks/run-hook.ps1`: PowerShell twin of the hook launcher, tested on native Windows, for
+  Windows without Git Bash; not wired into `hooks.json` yet, because hooks cannot be chosen per
+  OS (`docs/windows-without-git-bash.md`).
 - Test suite: skills keep a name, a description, fewer than 3,000 words, and only point to
   references that exist (and every reference is pointed to).
+
+### Fixed
+- Hooks read an event that starts with a UTF-8 byte order mark (as Windows PowerShell and
+  .NET may send it); before, such an event was unreadable and the action was let through
+  silently.
 
 ## 0.5.0 — 2026-12-22
 

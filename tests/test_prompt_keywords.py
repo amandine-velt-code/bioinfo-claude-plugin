@@ -65,3 +65,19 @@ def test_approval_that_cannot_be_saved_is_reported(project: Project):
     res = project.prompt("approved")
     assert res.code == 0, res
     assert "could not be saved" in res.json().get("systemMessage", ""), res
+
+
+def test_event_with_a_utf8_bom_is_still_read(project: Project):
+    """Windows PowerShell and .NET may prefix piped UTF-8 with a BOM: the event must still be
+    read, otherwise every action would be let through silently."""
+    import json
+    import subprocess
+    import sys
+
+    from conftest import HOOKS_PY, clean_env
+    ev = {"cwd": str(project.root), "tool_name": "Write",
+          "tool_input": {"file_path": "src/pkg/a.py"}}
+    proc = subprocess.run([sys.executable, str(HOOKS_PY), "pre-write"],
+                          input=b"\xef\xbb\xbf" + json.dumps(ev).encode("utf-8"),
+                          cwd=project.root, capture_output=True, env=clean_env(), timeout=60)
+    assert proc.returncode == 2, proc
