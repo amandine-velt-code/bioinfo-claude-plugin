@@ -26,7 +26,8 @@ Only the user can approve (`approved`), override (`override: <reason>`) or pause
 install.sh                             one-line installer
 plugins/bioinfo/
   .claude-plugin/plugin.json           plugin "bioinfo" (version)
-  hooks/hooks.json                     SessionStart, UserPromptSubmit, PreToolUse, Stop → hooks.py
+  hooks/hooks.json                     SessionStart, UserPromptSubmit, PreToolUse, SubagentStop, Stop
+                                       → hooks.py
   hooks/run-hook.sh, run-hook.ps1      find Python ≥ 3.9 and run hooks.py (.ps1: not wired yet,
                                        see docs/windows-without-git-bash.md)
   skills/bioinfo/scripts/
@@ -38,6 +39,8 @@ plugins/bioinfo/
                                        -data-contracts, -pitfalls (+ references/), -scientific-review,
                                        -repro, -docs, -report
   agents/bioinfo-reviewer.md           independent read-only reviewer
+  agents/bioinfo-statistician.md       read-only statistician (required in phase 5 if the SPEC says so)
+  agents/bioinfo-ml-reviewer.md        read-only machine-learning reviewer (idem)
   templates/                           files copied into user projects
   evals/<case>/                        behavioural evals: case.yaml + scaffold.sh
   evals/_fixtures/make_project.py      builds the toy project of each case
@@ -92,7 +95,7 @@ printf '%s' '{"cwd":"'"$PWD"'","tool_name":"Write","tool_input":{"file_path":"sr
 printf '%s' '{"cwd":"'"$PWD"'","prompt":"approved"}' | python "$H/hooks.py" prompt
 ```
 
-Handlers: `session`, `prompt`, `pre-write`, `pre-bash`, `stop`. On Windows, `python3` is often
+Handlers: `session`, `prompt`, `pre-write`, `pre-bash`, `subagent-stop`, `stop`. On Windows, `python3` is often
 the Microsoft Store alias, use `python` to run scripts by hand, and set
 `PYTHONIOENCODING=utf-8` to see non-ASCII output correctly.
 

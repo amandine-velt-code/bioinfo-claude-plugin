@@ -26,5 +26,20 @@
 |---|---|---|
 | TO FILL IN | | |
 
+## Statistical review (bioinfo-statistician agent)
+<!-- Required when the SPEC answers "yes" to inferential statistics; otherwise write "Not
+applicable: no inferential statistics". One row per remark of the agent (S1, S2...), or "No
+remark." Decision: fixed / justified / deferred / rejected, then where or why. -->
+| # | Remark | Severity | Decision |
+|---|---|---|---|
+| TO FILL IN | | | |
+
+## Machine-learning review (bioinfo-ml-reviewer agent)
+<!-- Required when the SPEC answers "yes" to predictive modelling; otherwise write "Not
+applicable: no predictive modelling". One row per remark (M1, M2...), or "No remark." -->
+| # | Remark | Severity | Decision |
+|---|---|---|---|
+| TO FILL IN | | | |
+
 ## Limitations and points to validate experimentally
 - TO FILL IN

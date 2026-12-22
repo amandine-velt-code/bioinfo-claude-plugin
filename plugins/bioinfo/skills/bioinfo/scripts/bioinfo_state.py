@@ -641,6 +641,69 @@ def doc_approved(root: Path, state: Dict[str, Any], phase: int, name: str) -> bo
     return isinstance(entry, dict) and entry.get("docs", {}).get(name) == doc_digest(root, name)
 
 
+REVIEW_AGENTS = ("bioinfo-reviewer", "bioinfo-statistician", "bioinfo-ml-reviewer")
+STATS_QUESTIONS = (("Inferential statistics", "bioinfo-statistician", "S"),
+                   ("Predictive modelling", "bioinfo-ml-reviewer", "M"))
+DECISION_RE = re.compile(r"^\W*(fixed|justified|deferred|rejected|accepted)\b", re.IGNORECASE)
+
+
+def visible_text(path: Path) -> str:
+    """A document without its HTML comments ("" if it does not exist)."""
+    if not path.is_file():
+        return ""
+    return re.sub(r"<!--.*?-->", "", path.read_text(encoding="utf-8", errors="replace"),
+                  flags=re.DOTALL)
+
+
+def stats_answer(spec_text: str, question: str) -> Optional[str]:
+    """"yes" or "no" for a question of the SPEC's statistical analysis plan, else None."""
+    m = re.search(rf"^\s*[-*]\s*\**{re.escape(question)}\b[^:\n]*:\**\s*\**\s*(yes|no)\b",
+                  spec_text, re.IGNORECASE | re.MULTILINE)
+    return m.group(1).lower() if m else None
+
+
+def required_reviewers(root: Path) -> List[str]:
+    """Reviewer agents the SPEC makes required in phase 5 (one per "yes")."""
+    spec = visible_text(doc_path(root, "SPEC.md"))
+    return [agent for question, agent, _ in STATS_QUESTIONS if stats_answer(spec, question) == "yes"]
+
+
+def review_section(review_text: str, agent: str) -> Optional[str]:
+    """Body of the REVIEW.md section whose heading names the agent."""
+    m = re.search(rf"^#{{2,3}}[^\n]*{re.escape(agent)}[^\n]*\n(.*?)(?=^#{{1,3}} |\Z)",
+                  review_text, re.MULTILINE | re.DOTALL)
+    return m.group(1) if m else None
+
+
+def undecided_remarks(section: str, prefix: str) -> List[str]:
+    """Remark ids (S1, M2...) of a review table whose Decision cell is not a decision."""
+    out = []
+    for line in section.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and re.fullmatch(rf"{prefix}\d+", cells[0]):
+            if not DECISION_RE.match(cells[-1]):
+                out.append(cells[0])
+    return out
+
+
+def has_remarks(section: str, prefix: str) -> bool:
+    return any(re.match(rf"^\|?\s*{prefix}\d+\s*\|", line.strip())
+               for line in section.splitlines())
+
+
+def record_review(root: Path, agent: str) -> Optional[str]:
+    """Called by the SubagentStop hook only: a reviewer agent finished during phase 5."""
+    state = load_state(root)
+    phase = int(state.get("phase", 0))
+    if agent not in REVIEW_AGENTS or phase != 5:
+        return None
+    state.setdefault("reviews", []).append({"agent": agent, "time": now_iso(), "phase": phase})
+    save_state(root, state)
+    msg = f"Review completed by the {agent} agent (phase {phase})."
+    journal(root, msg)
+    return msg
+
+
 def tests_changes(root: Path, state: Dict[str, Any],
                   surface: Optional[Dict[str, str]] = None) -> List[str]:
     approved = (state.get("tests_approved") or {}).get("manifest")
@@ -691,6 +754,13 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
         elif not run_is_current(root, state, key):
             problems.append(f"Code changed since the last green `{label}`: run it again.")
 
+    if phase == 0 and doc_path(root, "SPEC.md").is_file():
+        spec = visible_text(doc_path(root, "SPEC.md"))
+        for question, agent, _ in STATS_QUESTIONS:
+            if stats_answer(spec, question) is None:
+                problems.append(f"`.bioinfo/SPEC.md`, statistical analysis plan: answer "
+                                f"“{question}” with yes or no (a yes makes the {agent} review "
+                                "required in phase 5).")
     if phase in APPROVED_DOC:
         what = {0: "the specification", 1: "the plan", 5: "the scientific review"}[phase]
         if need_doc(APPROVED_DOC[phase]):
@@ -755,6 +825,29 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
                 problems.append("REPRO.md does not record the installed version of: "
                                 + ", ".join(unrecorded) + " (tool and version on one line).")
     if phase == 5:
+        review = visible_text(doc_path(root, "REVIEW.md"))
+        done = {r.get("agent") for r in state.get("reviews", []) if r.get("phase") == 5}
+        for question, agent, prefix in STATS_QUESTIONS:
+            if agent not in required_reviewers(root):
+                continue
+            if agent not in done:
+                problems.append(f"The {agent} agent has not reviewed the work in phase 5 (the "
+                                f"SPEC answers yes to “{question}”): launch it and wait for its "
+                                "report; its completion is recorded automatically.")
+            section = review_section(review, agent)
+            if section is None:
+                problems.append(f"`.bioinfo/REVIEW.md` has no section for the {agent} agent: "
+                                f"add one (heading naming {agent}) with its remarks.")
+            elif not has_remarks(section, prefix) and not re.search(r"no remark", section,
+                                                                    re.IGNORECASE):
+                problems.append(f"`.bioinfo/REVIEW.md`, {agent} section: list its remarks "
+                                f"({prefix}1, {prefix}2...) in the table, or write “No remark.”")
+            else:
+                pending = undecided_remarks(section, prefix)
+                if pending:
+                    problems.append(f"`.bioinfo/REVIEW.md`, {agent} section: no decision for "
+                                    f"{', '.join(pending)} (fixed / justified / deferred / "
+                                    "rejected, with where or why).")
         dec = doc_path(root, "DECISIONS.md")
         dec_text = re.sub(r"<!--.*?-->", "", dec.read_text(encoding="utf-8", errors="replace"),
                           flags=re.DOTALL) if dec.is_file() else ""
@@ -1087,7 +1180,8 @@ ALLOWED_NOW = {
     3: "Write the minimal code that makes the approved tests pass, then its developer doc "
        "in docs/dev/ (inputs, outputs, what it does, its tests). Log choices in DECISIONS.md.",
     4: "Fix lint/type/contract/documentation issues; run `check` again.",
-    5: "Write .bioinfo/REVIEW.md (assumption audit, positive controls); complete DECISIONS.md.",
+    5: "Write .bioinfo/REVIEW.md (assumption audit, positive controls, independent reviews by "
+       "the reviewer agents, a decision on each remark); complete DECISIONS.md.",
     6: "Pin the environment (uv.lock, renv.lock, pixi.lock for command-line tools), write "
        ".bioinfo/REPRO.md (with each tool's version) and .bioinfo/REPORT.md, run `report` and "
        "`check`.",
@@ -1112,6 +1206,10 @@ def status_text(root: Path, state: Optional[Dict[str, Any]] = None, short: bool 
                  + (" (in PowerShell, prefix it with `& `)" if os.name == "nt" else ""))
     if not short:
         lines.append(f"Allowed now: {ALLOWED_NOW[phase]}")
+        if phase == 5:
+            agents = ["bioinfo-reviewer"] + required_reviewers(root)
+            lines.append("Reviewer agents to launch (in parallel, one message): "
+                         + ", ".join(agents) + ".")
     return "\n".join(lines)
 
 

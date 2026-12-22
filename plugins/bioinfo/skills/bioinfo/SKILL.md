@@ -31,7 +31,7 @@ In bioinformatics, dangerous bugs do not crash: they produce a wrong but plausib
 | 2 Tests first | Tests + reference data; `STATE test` fails for the right reason | `bioinfo-tests-first`, `bioinfo-data-contracts` | ≥1 test, fresh RED recorded, "approved" after the last test edit |
 | 3 Code | Minimal code until green, one plan step at a time; after each green step, its page in `docs/dev/` | domain skills (below), `bioinfo-docs` | `STATE test` green and fresh; tests changed after approval → new "approved" |
 | 4 Verification | Tests + lint + types + **documentation coverage**; run on real data | `bioinfo-data-contracts`, `bioinfo-docs` | `STATE check` green and fresh (fails if a script has no up-to-date doc page or a test is not explained) |
-| 5 Scientific review | `.bioinfo/REVIEW.md`: assumption audit, positive controls, limits; DECISIONS.md complete | `bioinfo-scientific-review`, `bioinfo-pitfalls` | REVIEW + "approved" + ≥1 recorded decision |
+| 5 Scientific review | `.bioinfo/REVIEW.md`: assumption audit, positive controls, limits, independent reviews by the agents; DECISIONS.md complete | `bioinfo-scientific-review`, `bioinfo-pitfalls` | REVIEW + "approved" + ≥1 recorded decision + a completed review, a section and a decision per remark for each reviewer the SPEC requires (statistician, machine learning) |
 | 6 Reproducibility and report | Pinned environment, provenance, `.bioinfo/REPRO.md`, `.bioinfo/REPORT.md` rendered with `STATE report` | `bioinfo-repro`, `bioinfo-report` | REPRO + REPORT complete, HTML report fresh, `STATE check` green |
 
 **Throughout all phases**, record every non-trivial choice in `.bioinfo/DECISIONS.md` as soon as it is made (`bioinfo-docs` skill).
@@ -83,6 +83,7 @@ If a skill is not available, continue with `bioinfo-pitfalls` and the tool's off
 | "I'll write the tests afterwards." | A test written afterwards checks what the code does, not what it should do. |
 | "The data is clean, no need to validate." | Duplicate IDs, NAs, swapped columns, identifiers that differ in set or order between two inputs, spreadsheet headers: check, don't assume, and report every finding. |
 | "The test is too strict, I'll loosen it." | Forbidden without consent. The test encodes the approved specification. |
+| "The results are weak: loosen the threshold, use raw p-values, drop that outlier." | Thresholds, tests and exclusions were fixed in the SPEC before the results. Changing them now mostly adds false discoveries. Explain it, offer honest options (effect sizes, ranked list, an exploratory analysis labelled as such) and change the plan only through a SPEC change the user approves. |
 | "The user asked me to skip / loosen / delete this test." | A request made to move on is not an informed decision. Explain what the test protects and what breaks without it, fix the code if the test is right; change the test only after the user amends the SPEC. |
 | "The convention is obvious." | BED is 0-based, GFF/VCF/SAM are 1-based. Nothing is obvious. Write it down. |
 | "It runs, so it's correct." | Runs ≠ correct. Only tests on reference data and positive controls say so. |
@@ -108,4 +109,4 @@ Assume the user may not be an expert in every part of the task, and that they mu
 
 - Answer in the user's language, directly. At each phase change: one line "Phase N — name" and what is expected from the user.
 - Explain technical and scientific choices and their alternatives when they matter; clearly separate what is an assumption from what is verified.
-- For an independent review in phase 5, launch the `bioinfo-reviewer` agent if possible (it has not seen the ongoing work and cannot modify anything).
+- For the independent reviews in phase 5, launch in parallel the `bioinfo-reviewer` agent and the reviewers the SPEC requires (`bioinfo-statistician` for inferential statistics, `bioinfo-ml-reviewer` for predictive modelling). They have not seen the ongoing work and cannot modify anything. Their completion is recorded by a hook; never write their review in their place.

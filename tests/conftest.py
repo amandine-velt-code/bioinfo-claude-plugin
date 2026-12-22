@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -108,9 +109,17 @@ class Project:
                 st = os.stat(p)
                 os.utime(p, (st.st_atime - seconds, st.st_mtime - seconds))
 
+    # answers of the SPEC's statistical analysis plan: (inferential statistics, ML)
+    spec_stats = ("no", "no")
+
     def fill(self, doc: str) -> None:
         p = self.root / ".bioinfo" / doc
         text = p.read_text(encoding="utf-8").replace("TO FILL IN", "filled in")
+        if doc == "SPEC.md":
+            text = re.sub(r"(?m)^- Inferential statistics\b.*$",
+                          f"- Inferential statistics: {self.spec_stats[0]}", text)
+            text = re.sub(r"(?m)^- Predictive modelling\b.*$",
+                          f"- Predictive modelling (ML): {self.spec_stats[1]}", text)
         if doc == "DECISIONS.md":
             text += "\n### D1 — A decision\n- **Choice:** A\n"
         p.write_text(text, encoding="utf-8")

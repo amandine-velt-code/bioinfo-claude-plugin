@@ -473,7 +473,7 @@ def pre_bash(event: Dict[str, Any]) -> None:
               f"`{bs.script_cmd()} <status|setup|test|check|advance|report|init|new>` "
               "(optionally followed by `2>&1 | tail -n 50`), without chaining other commands "
               "or importing it.")
-    if "record_user_event" in cmd:
+    if "record_user_event" in cmd or "record_review" in cmd:
         block("approvals can only come from the user.")
 
     # 2. Protected state files (read-only access allowed).
@@ -593,6 +593,17 @@ def stop(event: Dict[str, Any]) -> None:
               "“it works” without this evidence.")
 
 
+def subagent_stop(event: Dict[str, Any]) -> None:
+    """Record a review completed by one of the plugin's reviewer agents (phase 5)."""
+    root = context(event)
+    if root is None:
+        return
+    agent = str(event.get("agent_type") or "").split(":")[-1]
+    message = event.get("last_assistant_message")
+    if agent in bs.REVIEW_AGENTS and isinstance(message, str) and message.strip():
+        bs.record_review(root, agent)
+
+
 def session(event: Dict[str, Any]) -> None:
     root = context(event)
     if root is None:
@@ -612,7 +623,8 @@ def main() -> int:
         return 0
     event = read_event()
     handler = {"pre-write": pre_write, "pre-bash": pre_bash, "prompt": prompt,
-               "stop": stop, "session": session}.get(sys.argv[1])
+               "stop": stop, "session": session,
+               "subagent-stop": subagent_stop}.get(sys.argv[1])
     if handler is None:
         return 0
     try:

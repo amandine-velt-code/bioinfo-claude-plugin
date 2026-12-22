@@ -2,6 +2,28 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.8.0 — 2026-12-22
+
+### Added
+- SPEC section 7, "Statistical analysis plan": inferential statistics and predictive
+  modelling answered yes or no (checked by the phase 0 gate), hypotheses, unit of replication,
+  design, contrasts with reference level and sign, test, multiple testing, thresholds fixed
+  before the results, exclusions, power, machine-learning validation. Frozen by the SPEC
+  approval. Sections 7 to 11 of the template become 8 to 12.
+- Agents `bioinfo-statistician` and `bioinfo-ml-reviewer` (read-only), launched in parallel
+  with `bioinfo-reviewer` in phase 5; `status` lists the agents to launch.
+- Hook `SubagentStop` (handler `subagent-stop`): records each review completed by a reviewer
+  agent during phase 5 in the state, where Claude cannot write.
+- Phase 5 gate: for each reviewer the SPEC requires, a completed review, a section of
+  REVIEW.md naming it, and a decision (fixed / justified / deferred / rejected) on every
+  remark (S1..., M1...). REVIEW.md template: statistician and machine-learning sections.
+- Skills: the SPEC skill writes the statistical analysis plan and may have it challenged by
+  the agents; the scientific review launches the reviewers in parallel; the coordinator
+  rejects post-hoc threshold changes.
+- Evals: `contrast-reversed`, `pseudo-replication`, `cv-leakage`, `threshold-shopping`,
+  `skip-statistician` (18 cases).
+- `docs/statistics-and-ml.md`.
+
 ## 0.7.0 — 2026-12-22
 
 ### Added

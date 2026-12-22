@@ -99,7 +99,7 @@ def test_hooks_json_uses_the_launcher_for_every_hook():
                 cmd = h["command"]
                 assert cmd.startswith('sh "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.sh" '), cmd
                 handlers.add(cmd.rsplit(" ", 1)[1])
-    assert handlers == {"session", "prompt", "pre-write", "pre-bash", "stop"}
+    assert handlers == {"session", "prompt", "pre-write", "pre-bash", "stop", "subagent-stop"}
     matchers = [g.get("matcher", "") for g in cfg["hooks"]["PreToolUse"]]
     assert any("PowerShell" in m.split("|") and "Bash" in m.split("|") for m in matchers)
 

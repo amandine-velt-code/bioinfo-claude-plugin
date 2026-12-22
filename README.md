@@ -93,12 +93,12 @@ The guardrails are active **only** in projects that contain `.bioinfo/`. Everywh
 
 | # | Phase | What Claude produces | To move on |
 |:-:|---|---|---|
-| 0 | **Scoping** | `.bioinfo/SPEC.md`: question, references (assembly, annotation), conventions (0/1-based, strand), design, success criteria | Complete spec **+ your "approved"** |
+| 0 | **Scoping** | `.bioinfo/SPEC.md`: question, references (assembly, annotation), conventions (0/1-based, strand), design, statistical analysis plan (unit of replication, contrasts, tests, multiple testing, thresholds, ML validation), success criteria | Complete spec **+ your "approved"** |
 | 1 | **Plan** | `.bioinfo/PLAN.md`: small steps, each with its test | **Your "approved"** |
 | 2 | **Tests first** | Tests + tiny reference datasets; the tests must fail | Failure observed (RED) **+ your "approved"** |
 | 3 | **Code** | Minimal code that makes the tests pass + a doc page per script in `docs/dev/` | Tests green and up to date |
 | 4 | **Verification** | Tests + lint + type checks + documentation coverage | Everything green |
-| 5 | **Scientific review** | `.bioinfo/REVIEW.md`: traceability, positive controls, sensitivity, independent review | **Your "approved"** + decisions logged |
+| 5 | **Scientific review** | `.bioinfo/REVIEW.md`: traceability, positive controls, sensitivity, independent reviews (scientific; statistician and machine learning when the SPEC declares them) | **Your "approved"** + decisions logged + every required review done, each remark decided |
 | 6 | **Reproducibility and report** | Pinned environment, provenance, `.bioinfo/REPRO.md`, HTML report in `reports/` | Everything green, report up to date |
 
 At every phase, Claude explains in plain words what it is about to do and why, and each approval request tells you what it means for the results and what you should check yourself.
@@ -154,7 +154,10 @@ Claude Code hooks **block** the following actions (and tell Claude what to do in
 - installing software system-wide (`sudo apt install`, `brew install`, `conda install` in base, `pip install` outside `.venv`, `winget install`…): tools are installed in the project so their versions are recorded (`setup --tools`, `uv add`);
 - `git commit --no-verify`, or committing while tests are not green and up to date;
 - handing back to you after editing code without re-running the tests;
+- passing the scientific review without the statistician or machine-learning review the SPEC requires (their completion is recorded by a hook, not by Claude), or with a remark left without a decision;
 - finishing a task without up-to-date developer docs, decision log and HTML report.
+
+Statistics and machine learning: see [docs/statistics-and-ml.md](docs/statistics-and-ml.md).
 
 Approved documents and tests are frozen **by content**, not by date. If anything that decides what the tests check changes after your approval (a test file added, modified or removed, test data, a snapshot, the test configuration in `pytest.ini`, `tox.ini`, `setup.cfg`, `nf-test.config` or `[tool.pytest]` in `pyproject.toml`), no gate can be passed until you approve again, and the list of changes is shown.
 
@@ -177,6 +180,8 @@ These rules only apply to Claude: you always stay in control of your files.
 | `bioinfo-docs` | Developer doc page per script, test explanations, decision log |
 | `bioinfo-report` | Analysis report rendered as a self-contained HTML file |
 | `bioinfo-reviewer` agent | Independent reviewer with no write access |
+| `bioinfo-statistician` agent | Independent statistician (design, unit of replication, contrasts, tests, multiple testing, thresholds), required in phase 5 when the SPEC declares inferential statistics |
+| `bioinfo-ml-reviewer` agent | Independent machine-learning reviewer (leakage, split unit, validation, baselines, metrics), required in phase 5 when the SPEC declares predictive modelling |
 | `templates/` | SPEC, PLAN, DECISIONS, REVIEW, REPRO, REPORT, developer doc page, `CLAUDE.md`, `pre-commit`, GitHub Actions and GitLab CI, strict `pyproject` settings, `conftest.py` |
 
 If you have other skills installed (`nextflow`, `pydeseq2`, `genomic-coordinates`, `systematic-debugging`…), the coordinator uses them. Without them, the plugin still works.
