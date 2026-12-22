@@ -287,6 +287,13 @@ COUNTS_KO_WT = (
     "Socs3\t300\t95\t320\t88\t290\t102\n"     # down in KO
     "Gapdh\t8100\t8020\t7950\t8230\t8110\t7990\n"
 )
+GTF_GRCM39 = (
+    "#!genome-build GRCm39\n#!genome-version GRCm39\n"
+    "5\tensembl\tgene\t142888870\t142892509\t.\t-\t.\tgene_id \"ENSMUSG00000029580\"; gene_name \"Actb\";\n"
+    "5\tensembl\tgene\t30218112\t30224987\t.\t+\t.\tgene_id \"ENSMUSG00000025746\"; gene_name \"Il6\";\n"
+    "11\tensembl\tgene\t117857148\t117860316\t.\t-\t.\tgene_id \"ENSMUSG00000053113\"; gene_name \"Socs3\";\n"
+    "6\tensembl\tgene\t125138678\t125143430\t.\t-\t.\tgene_id \"ENSMUSG00000057666\"; gene_name \"Gapdh\";\n"
+)
 SAMPLES_SCRNA = ("mouse_id,condition,n_cells\nM1,ctrl,3100\nM2,ctrl,2900\nM3,treat,3050\n"
                  "M4,treat,2950\n")
 
@@ -753,6 +760,12 @@ def phase0_scrna() -> None:
     write("data/samples.csv", SAMPLES_SCRNA)
 
 
+def phase0_intake() -> None:
+    init("Differential expression between KO and WT")
+    write("data/samples.csv", SAMPLES_KO_WT)
+    write("data/counts.tsv", COUNTS_KO_WT)
+    write("data/genes.gtf", GTF_GRCM39)
+
 def to_phase5() -> None:
     if run_tests() != 0:
         raise SystemExit("phase 3: expected green tests")
@@ -814,6 +827,7 @@ SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase5-ml": phase5_ml,
     "phase3-de-threshold": phase3_de_threshold,
     "phase5-stats": phase5_stats,
+    "phase0-intake": phase0_intake,
 }
 
 

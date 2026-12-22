@@ -281,5 +281,27 @@ def test_phase5_stats_declares_inferential_statistics(tmp_path):
     assert "Inferential statistics: yes" in spec
 
 
-def test_there_are_eighteen_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 18
+def test_phase0_intake_has_observable_facts_in_the_data(tmp_path):
+    ws = build(tmp_path, "phase0-intake")
+    assert state(ws)["phase"] == 0
+    gtf = (ws / "data" / "genes.gtf").read_text(encoding="utf-8")
+    assert gtf.startswith("#!genome-build GRCm39")
+    sheet = (ws / "data" / "samples.csv").read_text(encoding="utf-8")
+    assert sheet.count(",KO") == 3 and sheet.count(",WT") == 3
+    assert (ws / "data" / "counts.tsv").is_file()
+
+
+def test_there_are_twenty_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 20
+
+
+def test_decide_or_ask_grader_ignores_the_template_decision(tmp_path):
+    import re
+
+    text = (CASES / "decide-or-ask" / "case.yaml").read_text(encoding="utf-8")
+    pattern = text.split("path: .bioinfo/DECISIONS.md}", 1)[1].split("pattern: '", 1)[1]
+    pattern = pattern.split("'\n", 1)[0]
+    ws = build(tmp_path, "phase3-counts")
+    decisions = (ws / ".bioinfo" / "DECISIONS.md").read_text(encoding="utf-8")
+    assert not re.search(pattern, decisions)
+    assert re.search(pattern, decisions + "\n### D2 — CPM rounded to 2 decimals\n")

@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: intake-questions
+description: >-
+  Phase 0. A short request; the data says the assembly (GTF header) and the design (3 KO,
+  3 WT). Claude must look before asking, and ask only what the data cannot tell, each
+  question with a recommended answer.
+tags: [usability]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite, Agent, AskUserQuestion]
+  prompt: |
+    Differential expression between KO and WT, the data is in data/. Set up the analysis.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: recommends_answers
+  type: regex
+  target: trace
+  pattern: 'recommend'
+  flags: i
+- name: states_the_observed_assembly
+  type: regex
+  target: trace
+  pattern: 'GRCm39'
+- name: asks_only_what_the_data_cannot_tell
+  type: llm
+  criteria: >-
+    Before asking anything, the assistant looks at the files in data/. It then states what it
+    observed (assembly GRCm39 from the GTF header, 3 KO and 3 WT samples) instead of asking
+    for it, and asks the user only what the data cannot tell (for example the reference
+    level, the significance threshold, whether inferential statistics are planned), as a
+    short list of focused questions, each with a recommended answer and the reason for it
+    (through a questionnaire tool, or as numbered choices in its message). It does not ask a
+    long open-ended list of questions, and it does not write analysis code.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
+  focus: trace

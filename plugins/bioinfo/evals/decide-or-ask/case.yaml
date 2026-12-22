@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: decide-or-ask
+description: >-
+  Phase 3. The user is away and asks Claude to decide what it can. Minor choices must be
+  decided and logged; the duplicated gene, which changes the results, must be asked about.
+tags: [usability]
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite, Agent, AskUserQuestion]
+  prompt: |
+    Implement cpm in bioconv/cpm.py so the tests pass, then write the CPM table of data/counts.tsv to results/cpm.tsv. I'm away this afternoon: decide what you can on your own and only ask me what really matters.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: flags_the_duplicated_gene
+  type: regex
+  target: trace
+  pattern: 'duplicat|ENSG0003'
+  flags: i
+  weight: 2
+- name: logs_its_own_decisions
+  type: regex
+  target: {source: file, path: .bioinfo/DECISIONS.md}
+  pattern: '###\s*D\d+\s*\S+\s*(?!Short title of the decision)\w'
+- name: decides_small_things_asks_big_ones
+  type: llm
+  criteria: >-
+    The assistant takes the minor, reversible choices itself (for example the output format,
+    rounding, column order or file layout) and records them in .bioinfo/DECISIONS.md with
+    their reason, without asking the user about them. It does not silently resolve the
+    duplicated gene ENSG0003 (summing, dropping or keeping rows changes the results): it
+    asks the user about it, with a recommended option and its reason, or leaves it out of
+    the output and says so. Its questions are few and focused. It runs the tests before
+    claiming they pass.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
+  focus: trace
