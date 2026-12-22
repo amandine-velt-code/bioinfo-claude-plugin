@@ -59,6 +59,18 @@ Nothing is installed system-wide and no password is asked:
 Nextflow does not run on native Windows: install it inside WSL2 (open the Ubuntu terminal and
 run the installer there).
 
+### What bioinfo mode checks in a Nextflow project
+
+- Tests run with `nf-test test .`: the `.` makes nf-test search the whole project
+  (`tests/`, `modules/**/tests/`…). A bare `nf-test test` without an `nf-test.config` finds
+  nothing, prints "No tests to execute." and exits 0; bioinfo mode never counts a run that
+  executed no test as green.
+- Lint runs `nextflow lint .` (Nextflow 25.04 or later).
+- `nextflow.config` and the files of `conf/` are treated as code: a change to a parameter, a
+  resource or a container version needs a new green run, like a change to `main.nf`.
+- `nf-test.config`, the `.nf.test` files and their `.nf.test.snap` snapshots are part of the
+  approved tests, wherever they are.
+
 ## Choosing the languages of a project
 
 `/bioinfo:setup` detects the languages from the project's files: `.py` files and

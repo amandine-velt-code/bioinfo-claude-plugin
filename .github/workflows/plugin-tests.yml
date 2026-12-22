@@ -40,6 +40,21 @@ jobs:
       - name: Run the R tests
         run: uv run pytest -m needs_r -v
 
+  nextflow:
+    name: Nextflow projects (real Nextflow + nf-test, through install.sh)
+    runs-on: ubuntu-latest
+    env:
+      BIOINFO_REQUIRE_NEXTFLOW: "1"   # the Nextflow tests must run here, not be skipped
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: Install Java, Nextflow and nf-test with the plugin installer
+        run: bash install.sh --tools-only --with-nextflow
+      - name: Run the Nextflow tests
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run pytest -m needs_nextflow -v
+
   validate:
     name: claude plugin validate
     runs-on: ubuntu-latest

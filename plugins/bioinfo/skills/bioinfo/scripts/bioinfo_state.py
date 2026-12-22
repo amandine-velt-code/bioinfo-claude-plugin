@@ -254,13 +254,21 @@ def is_code_file(path: Path) -> bool:
     return path.suffix.lower() in CODE_EXT
 
 
+def is_pipeline_config(parts: Tuple[str, ...]) -> bool:
+    """Nextflow configuration (params, resources, containers): it changes the results like
+    code does, so it is fingerprinted with the code, but needs no docs/dev/ page."""
+    name = parts[-1].lower()
+    return name == "nextflow.config" or (
+        name.endswith(".config") and len(parts) >= 2 and parts[-2].lower() == "conf")
+
+
 def _is_test_parts(parts: Tuple[str, ...]) -> bool:
     name = parts[-1].lower()
     if name.startswith(("test_", "test-")):
         return True
-    if name.endswith(("_test.py", "_test.r", ".nf.test", ".test.nf")):
+    if name.endswith(("_test.py", "_test.r", ".nf.test", ".test.nf", ".nf.test.snap")):
         return True
-    if name in {"conftest.py", "setup.r", "helper.r"}:
+    if name in {"conftest.py", "setup.r", "helper.r", "nf-test.config"}:
         return True
     return any(p.lower() in TEST_DIR_NAMES for p in parts[:-1])
 
@@ -288,7 +296,7 @@ def classify(root: Path, path: Path) -> str:
         return "other"
     if _is_test_parts(parts):
         return "test"
-    if is_code_file(Path(parts[-1])):
+    if is_code_file(Path(parts[-1])) or is_pipeline_config(parts):  # type: ignore[arg-type]
         return "source"
     return "other"
 
@@ -592,7 +600,7 @@ def lang_cmds(root: Path, lang: str) -> Dict[str, List[str]]:
         pytest = python_cmds(root)["test_cmds"][0] + ' -o "testpaths=tests .tests"'
         return {"test_cmds": [pytest], "lint_cmds": [f"{run} --lint"], "type_cmds": []}
     if lang == "nextflow":
-        return {"test_cmds": ["nf-test test"], "lint_cmds": ["nextflow lint ."],
+        return {"test_cmds": ["nf-test test ."], "lint_cmds": ["nextflow lint ."],
                 "type_cmds": []}
     return {"test_cmds": [], "lint_cmds": [], "type_cmds": []}
 
@@ -841,6 +849,7 @@ def looks_like_no_tests(code: int, output: str) -> bool:
     low = output.lower()
     return code == 5 or tool_missing(code, output) or "no tests ran" in low \
         or "collected 0 items" in low or "no test files found" in low \
+        or "no tests to execute" in low \
         or re.search(r"\bran 0 tests\b", low) is not None
 
 
@@ -1271,6 +1280,12 @@ def cmd_test(root: Path, full: bool = False) -> int:
         return 2
     started = now_iso()
     code, out, each = run_cmds_each(root, test_cmds, timeout)
+    empty = [cmd for cmd, (c, o) in zip(test_cmds, each) if c == 0 and looks_like_no_tests(c, o)]
+    if empty:  # e.g. nf-test: "No tests to execute." with exit 0
+        code = 5
+        out += ("\n[bioinfo] A test command ran no test (" + "; ".join(empty) + "): this is not "
+                "green. Write the tests, or check where the tool looks for them (pytest "
+                "testpaths, nf-test.config testsDir).")
     test_code = code
     extra: List[str] = []
     if full:
@@ -1281,8 +1296,9 @@ def cmd_test(root: Path, full: bool = False) -> int:
         docs_cfg = cfg.get("docs", {"dev_dir": "docs/dev", "required": True})
         if docs_cfg.get("required", True):
             info = scan(root)
+            scripts = [p for p in info["source_files"] if is_code_file(p)]
             dproblems, stats = docs_check.coverage(
-                root, info["source_files"], info["test_files"], docs_cfg.get("dev_dir", "docs/dev"))
+                root, scripts, info["test_files"], docs_cfg.get("dev_dir", "docs/dev"))
             lines = [f"$ developer documentation coverage ({docs_cfg.get('dev_dir', 'docs/dev')})",
                      f"[exit {1 if dproblems else 0}]",
                      f"{stats['documented']}/{stats['sources']} scripts documented, "

@@ -2,7 +2,7 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-22
 
 ### Added
 - **R projects**: detected wherever the code lives (`R/`, `scripts/`, `analysis/`, `.Rmd`,
@@ -14,6 +14,10 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   included); `setup` installs Snakemake in `.venv` with uv on the three systems; lint runs
   `snakemake --lint`; one pytest run covers `tests/` and `.tests/` (the rule unit tests of
   `snakemake --generate-unit-tests`), and `.tests/` is part of the approved tests.
+- **Nextflow pipelines**: `nextflow.config` and `conf/*.config` count as code (a changed
+  parameter, resource or container needs a new green run); `nf-test.config` and
+  `.nf.test.snap` snapshots are part of the approved tests wherever they are; CI job running
+  a real Nextflow and nf-test installed by `install.sh --with-nextflow`.
 - `setup <languages>` (`python`, `r`, `snakemake`, `nextflow`): in phase 0 it sets the languages and test
   commands of `.bioinfo/config.json`; later, `setup` only adds the commands of a language
   found in the project, never removes one.
@@ -33,6 +37,10 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
   Claude explains what the test protects and fixes the code, and changes the test only after
   the SPEC is amended and approved again.
 - A recorded run counts only if it ran the test commands configured now.
+- A test command that ran no test ("No tests to execute.", "no tests ran"…) is never green,
+  whatever its exit code.
+- Nextflow tests run with `nf-test test .`: a bare `nf-test test` without `nf-test.config`
+  finds no test and exits 0.
 - A RED is judged command by command: it is valid when at least one command really fails and
   no command is missing a tool; "No test files found" and "there is no package called …"
   are never a RED.
