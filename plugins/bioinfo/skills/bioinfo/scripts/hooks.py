@@ -69,14 +69,15 @@ def resolve(root: Path, event: Dict[str, Any], raw: str) -> Path:
 def check_target(root: Path, state: Dict[str, Any], path: Path, via: str) -> None:
     """Block writing `path` if the current phase does not allow it."""
     kind = bs.classify(root, path)
-    if kind == "other":
-        return
     phase = int(state.get("phase", 0))
     rel = bs.display_path(root, path)
     if kind == "state":
         block(f"`{rel}` is managed only by the state script; do not modify it ({via}). "
               "Approvals come from the user.")
     if state.get("paused"):
+        return
+    check_input(root, state, path, via)
+    if kind == "other":
         return
     if kind == "config" and phase != 0:
         block("`.bioinfo/config.json` (test/lint/type commands) can only be edited in phase 0. "
@@ -94,6 +95,16 @@ def check_target(root: Path, state: Dict[str, Any], path: Path, via: str) -> Non
         if phase > doc_phase:
             bs.journal(root, f"{path.name} modified in phase {phase} (after its approval) — "
                        "tell the user and get it approved again.")
+
+
+def check_input(root: Path, state: Dict[str, Any], path: Path, via: str) -> None:
+    """Block modifying a locked input (SPEC section 3, fingerprinted at the approval)."""
+    hit = bs.locked_input(root, state, path)
+    if hit:
+        block(f"`{hit}` is a locked input of the analysis (SPEC section 3, fingerprinted when "
+              f"the user approved it): input data are read-only ({via}). Handle the problem in "
+              "the code, or write a corrected copy under results/, and tell the user; only the "
+              "user can accept a new version of an input.")
 
 
 def pre_write(event: Dict[str, Any]) -> None:
@@ -224,6 +235,16 @@ def bash_writes(w: List[str]) -> List[str]:
                    "--owner", "--group"})
         tdir = opts.get("-t") or opts.get("--target-directory")
         return _copy_targets(pos, tdir)
+    if cmd == "sort":
+        out = []
+        for i, a in enumerate(args):
+            if a.startswith("--output="):
+                out.append(a.split("=", 1)[1])
+            elif a in {"-o", "--output"} and i + 1 < len(args):
+                out.append(args[i + 1])
+            elif re.match(r"^-o.+", a):
+                out.append(a[2:])
+        return out
     if cmd in {"touch", "tee", "truncate"}:
         return _options_and_positionals(args, {"-s", "--size", "-r", "-d"})[1]
     if cmd in {"sed", "gsed"} and any(re.match(r"^-[a-zA-Z]*i", a) or a.startswith("--in-place")
@@ -257,10 +278,20 @@ def bash_removals(w: List[str]) -> List[str]:
         cmd, args = "rm", args[1:]
     if cmd in {"rm", "unlink", "rmdir"}:
         return _options_and_positionals(args, set())[1]
+    if cmd in COMPRESSORS:  # replace the file by its (de)compressed version, unless kept
+        if any(a in {"-c", "--stdout", "--to-stdout", "-k", "--keep", "-t", "--test", "-l",
+                     "--list"} or re.match(r"^-[a-zA-Z]*[cktl]", a) for a in args):
+            return []
+        return _options_and_positionals(args, {"-S", "--suffix", "-@", "--threads", "-p",
+                                               "--processes", "-b", "-l"})[1]
     if cmd == "mv":
         opts, pos = _options_and_positionals(args, {"-t", "--target-directory", "-S"})
         return pos if (opts.get("-t") or opts.get("--target-directory")) else pos[:-1]
     return []
+
+
+COMPRESSORS = {"gzip", "gunzip", "bgzip", "pigz", "unpigz", "bzip2", "bunzip2", "xz", "unxz",
+               "lzma", "unlzma"}
 
 
 PS_WRITE = {"set-content", "sc", "add-content", "ac", "out-file", "new-item", "ni",
@@ -507,9 +538,11 @@ def pre_bash(event: Dict[str, Any]) -> None:
                   f"`{bs.script_cmd()} setup` or `uv add --dev <package>` (project .venv). If "
                   "the user wants a system install, they run it themselves.")
 
-    # 5. Shell writes to code, depending on the phase.
+    # 5. Shell writes to code, depending on the phase, and to locked inputs.
     for raw in targets:
         check_target(root, state, resolve(root, event, raw), "shell command")
+    for raw in shell_removals(cmd, powershell):
+        check_input(root, state, resolve(root, event, raw), "shell command")
 
     # 6. Deleting or moving away approved tests.
     if phase >= 3:

@@ -37,6 +37,8 @@ Standard library only (Python >= 3.9).
 from __future__ import annotations
 
 import datetime as _dt
+import fnmatch
+import glob as _glob
 import hashlib
 import json
 import os
@@ -653,6 +655,164 @@ def doc_complete(root: Path, name: str) -> bool:
     return p.is_file() and p.stat().st_size >= 200 and PLACEHOLDER not in visible_text(p)
 
 
+# --------------------------------------------------------------------------
+# Input data, locked when the user approves the SPEC
+# --------------------------------------------------------------------------
+INPUT_HASH_BUDGET_MB = 1024   # full sha256 up to this many MB per approval (hook time limit)
+FAST_CHUNK = 8 * 1024 * 1024  # beyond: size + sha256 of the first and last 8 MiB
+GLOB_CHARS = ("*", "?", "[")
+
+
+def _looks_like_path(token: str) -> bool:
+    return bool(token) and ("/" in token or "\\" in token or any(c in token for c in GLOB_CHARS)
+                            or re.search(r"\.[A-Za-z0-9]{1,8}$", token) is not None)
+
+
+def spec_input_entries(root: Path) -> List[str]:
+    """Paths, folders or patterns listed in the first column of SPEC section 3."""
+    spec = doc_path(root, "SPEC.md")
+    if not spec.is_file():
+        return []
+    m = re.search(r"(?ms)^##\s*3\.[^\n]*\n(.*?)(?=^##\s|\Z)", visible_text(spec))
+    if not m:
+        return []
+    out: List[str] = []
+    for line in m.group(1).splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        first = line.strip("|").split("|")[0].strip()
+        if re.fullmatch(r"[-:\s]*", first) or first.lower().startswith("file /"):
+            continue
+        tokens = re.findall(r"`([^`]+)`", first) or [first]
+        out += [t.strip() for t in tokens if _looks_like_path(t.strip()) and t.strip() not in out]
+    return out
+
+
+def _input_base(root: Path, entry: str) -> Path:
+    p = Path(native_path(entry)).expanduser()
+    return p if p.is_absolute() else root / p
+
+
+def input_key(root: Path, path: Path) -> str:
+    """Project-relative POSIX path when inside the project, absolute POSIX path otherwise."""
+    rp = Path(os.path.abspath(str(path)))
+    try:
+        return rp.relative_to(Path(os.path.abspath(str(root)))).as_posix()
+    except ValueError:
+        return rp.as_posix()
+
+
+def resolve_input(root: Path, entry: str) -> List[Path]:
+    base = _input_base(root, entry)
+    if any(c in entry for c in GLOB_CHARS):
+        matches = [Path(x) for x in _glob.glob(str(base), recursive=True)]
+    else:
+        matches = [base] if base.exists() else []
+    files: List[Path] = []
+    for m in matches:
+        if m.is_dir():
+            files += sorted(f for f in m.rglob("*") if f.is_file())
+        elif m.is_file():
+            files.append(m)
+    return files
+
+
+def input_fingerprint(path: Path, full: bool) -> str:
+    h = hashlib.sha256()
+    size = path.stat().st_size
+    with open(path, "rb") as f:
+        if full:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+            return "sha256:" + h.hexdigest()
+        h.update(f.read(FAST_CHUNK))
+        if size > FAST_CHUNK:
+            f.seek(max(FAST_CHUNK, size - FAST_CHUNK))
+            h.update(f.read(FAST_CHUNK))
+    return f"fast:{size}:{h.hexdigest()}"
+
+
+def lock_inputs(root: Path, state: Dict[str, Any]) -> str:
+    """Fingerprint the inputs of SPEC section 3 into the state; returns a message."""
+    entries = spec_input_entries(root)
+    budget = load_config(root).get("inputs", {}).get("full_hash_budget_mb", INPUT_HASH_BUDGET_MB)
+    budget_bytes = int(float(budget) * 1024 * 1024)
+    paths: Dict[str, Path] = {}
+    missing: List[str] = []
+    for e in entries:
+        found = resolve_input(root, e)
+        if not found:
+            missing.append(e)
+        for f in found:
+            paths.setdefault(input_key(root, f), f)
+    files: Dict[str, Dict[str, Any]] = {}
+    used, fast = 0, 0
+    for key, p in sorted(paths.items(), key=lambda kv: kv[1].stat().st_size):
+        st = p.stat()
+        full = used + st.st_size <= budget_bytes
+        used += st.st_size if full else 0
+        fast += 0 if full else 1
+        files[key] = {"fp": input_fingerprint(p, full), "size": st.st_size,
+                      "mtime_ns": st.st_mtime_ns}
+    state["inputs"] = {"time": now_iso(), "entries": entries, "files": files}
+    if not entries:
+        return ("No input data listed in SPEC section 3: nothing locked (list each input file "
+                "or folder there, between backticks).")
+    msg = f"{len(files)} input file(s) locked (read-only from now on)"
+    if fast:
+        msg += (f", {fast} of them by a fast fingerprint (size + first and last 8 MiB) "
+                "because of their size")
+    msg += "."
+    if missing:
+        msg += " Listed but not found, not locked: " + ", ".join(missing) + "."
+    return msg
+
+
+def input_changes(root: Path, state: Dict[str, Any]) -> List[str]:
+    """Locked inputs modified, missing or added since the lock (empty: unchanged)."""
+    rec = state.get("inputs") or {}
+    files = rec.get("files") or {}
+    if not files:
+        return []
+    changes: List[str] = []
+    for key, meta in files.items():
+        p = _input_base(root, key)
+        if not p.is_file():
+            changes.append(f"{key} (missing)")
+            continue
+        st = p.stat()
+        if st.st_size == meta.get("size") and st.st_mtime_ns == meta.get("mtime_ns"):
+            continue
+        full = str(meta.get("fp", "")).startswith("sha256:")
+        if st.st_size != meta.get("size") or input_fingerprint(p, full) != meta.get("fp"):
+            changes.append(f"{key} (modified)")
+    current = {input_key(root, f) for e in rec.get("entries", []) for f in resolve_input(root, e)}
+    changes += [f"{k} (added)" for k in sorted(current - set(files))]
+    return changes
+
+
+def locked_input(root: Path, state: Dict[str, Any], path: Path) -> Optional[str]:
+    """The locked input (file, folder or pattern) that `path` belongs to, if any."""
+    rec = state.get("inputs") or {}
+    if not rec.get("files"):
+        return None
+    def norm(text: str) -> str:  # keys use "/"; only the case differs on Windows
+        return text.lower() if os.name == "nt" else text
+
+    key = input_key(root, path)
+    if norm(key) in {norm(k) for k in rec["files"]}:
+        return key
+    for e in rec.get("entries", []):
+        ekey = input_key(root, _input_base(root, e))
+        if any(c in e for c in GLOB_CHARS):
+            if fnmatch.fnmatchcase(norm(key), norm(ekey)):
+                return key
+        elif _input_base(root, e).is_dir() and norm(key).startswith(norm(ekey.rstrip("/")) + "/"):
+            return key
+    return None
+
+
 REVIEW_AGENTS = ("bioinfo-reviewer", "bioinfo-statistician", "bioinfo-ml-reviewer")
 STATS_QUESTIONS = (("Inferential statistics", "bioinfo-statistician", "S"),
                    ("Predictive modelling", "bioinfo-ml-reviewer", "M"))
@@ -766,6 +926,12 @@ def gate_problems(root: Path, state: Dict[str, Any]) -> List[str]:
         elif not run_is_current(root, state, key):
             problems.append(f"Code changed since the last green `{label}`: run it again.")
 
+    changed = input_changes(root, state)
+    if changed:
+        problems.append("Input data changed since it was locked at the user's approval: "
+                        + ", ".join(changed) + ". Inputs are read-only: restore them from their "
+                        "source, or, if the change is intended, tell the user; their next "
+                        "“approved” locks the new version.")
     if phase == 0 and doc_path(root, "SPEC.md").is_file():
         spec = visible_text(doc_path(root, "SPEC.md"))
         for question, agent, _ in STATS_QUESTIONS:
@@ -1163,6 +1329,16 @@ def record_user_event(root: Path, kind: str, detail: str = "") -> str:
                     "the plan is approved together with the specification.")
         elif name:
             msg += f" It covers `.bioinfo/{name}` as it is now."
+        rec = state.get("inputs")
+        changed = input_changes(root, state) if rec else []
+        if phase == 0 or rec is None or changed \
+                or (rec or {}).get("entries") != spec_input_entries(root):
+            lock_msg = lock_inputs(root, state)
+            if changed:
+                msg += (" Input data re-locked in its new version (the user accepted the "
+                        "change of: " + ", ".join(changed) + "). " + lock_msg)
+            else:
+                msg += " " + lock_msg
         if 2 <= phase < DONE:
             surface = test_surface(root)
             changes = tests_changes(root, state, surface)
@@ -1695,7 +1871,8 @@ def cmd_report(root: Path) -> int:
     info = scan(root)
     started = now_iso()
     report_html.build_report(root, state, cfg, info["test_files"], docs_check.test_names, out,
-                             check_current=run_is_current(root, state, "last_check"))
+                             check_current=run_is_current(root, state, "last_check"),
+                             input_changes=input_changes(root, state))
     code_fp = code_fingerprints(root)[1]
     state["report"] = {"time": started, "path": out.relative_to(root).as_posix(),
                        "fingerprint": report_fingerprint(root, code_fp)}

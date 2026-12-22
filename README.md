@@ -152,6 +152,7 @@ Claude Code hooks **block** the following actions (and tell Claude what to do in
 - editing the state file or forging an approval;
 - changing the test, lint or type-check commands after scoping (`/bioinfo:setup` may only point them at the project environment);
 - deleting or moving away an approved test (`rm`, `git rm`, `mv`, `Remove-Item`…);
+- modifying the input data listed in the SPEC (`Write`/`Edit`, `>`, `sed -i`, `rm`, `mv`, `gzip`, `sort -o`, `Set-Content`…): the inputs are fingerprinted when you approve the SPEC, and any later change blocks the gates until you approve the new version (the HTML report lists the fingerprints);
 - installing software system-wide (`sudo apt install`, `brew install`, `conda install` in base, `pip install` outside `.venv`, `winget install`…): tools are installed in the project so their versions are recorded (`setup --tools`, `uv add`);
 - `git commit --no-verify`, or committing while tests are not green and up to date;
 - handing back to you after editing code without re-running the tests;

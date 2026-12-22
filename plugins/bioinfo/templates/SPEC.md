@@ -17,6 +17,10 @@ Give the source of each convention: (observed: file/command), (user), or ASSUMPT
 - Chromosome naming; unplaced / organellar sequences included?: TO FILL IN
 
 ## 3. Input data (read-only)
+<!-- One row per input file, folder or pattern, path between backticks (`data/counts.tsv`,
+`data/fastq/`, `data/*.vcf.gz`, or an absolute path). When the user approves this SPEC, every
+file listed here is fingerprinted and becomes read-only for Claude; a later change blocks the
+gates until the user approves the new version. -->
 | File / folder | Format | Observations (headers, line count, samples) | Checksum |
 |---|---|---|---|
 | TO FILL IN | | | |

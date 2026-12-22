@@ -318,7 +318,8 @@ def _first_paragraph_after(text: str, heading: str) -> str:
 
 def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
                  tests: List[Path], test_names: Callable[[Path], List[str]],
-                 out_path: Path, check_current: bool = False) -> Path:
+                 out_path: Path, check_current: bool = False,
+                 input_changes: Optional[List[str]] = None) -> Path:
     bdir = root / ".bioinfo"
     img = _embedder(root, bdir, root)
     toc: List[tuple] = []
@@ -356,6 +357,10 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
     elif not check_ok:
         banners.append('<div class="banner bad"><strong>The last full verification is not '
                        'green.</strong> Treat the results below as provisional.</div>')
+    if input_changes:
+        banners.append('<div class="banner bad"><strong>Input data changed after it was '
+                       'locked:</strong> ' + html.escape(", ".join(input_changes))
+                       + '. The results may not come from the approved inputs.</div>')
     if junit and junit.get("skipped"):
         banners.append(f'<div class="banner warn"><strong>{junit["skipped"]} test(s) were '
                        'skipped</strong> in the last verification: what they check was not '
@@ -386,6 +391,20 @@ def build_report(root: Path, state: Dict[str, Any], cfg: Dict[str, Any],
         if text.strip():
             appendices.append((title, markdown_to_html(_drop_h1(text), img, shift=1)))
 
+    inputs = (state.get("inputs") or {}).get("files") or {}
+    if inputs:
+        rows = []
+        for key, meta in sorted(inputs.items()):
+            method, _, value = str(meta.get("fp", "")).partition(":")
+            if method == "fast":
+                method, value = "fast (size + first and last 8 MiB)", value.split(":", 1)[-1]
+            rows.append(f"<tr><td><code>{html.escape(key)}</code></td>"
+                        f"<td>{int(meta.get('size', 0)):,}</td><td>{html.escape(method)}</td>"
+                        f"<td><code>{html.escape(value)}</code></td></tr>")
+        appendices.append(("Input data (locked)", "<p>Fingerprints taken when the user approved "
+                           "the specification; the inputs are read-only afterwards.</p><table>"
+                           "<thead><tr><th>File</th><th>Bytes</th><th>Method</th><th>SHA-256"
+                           "</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"))
     dev_dir = root / cfg.get("docs", {}).get("dev_dir", "docs/dev")
     if dev_dir.is_dir():
         rows = []

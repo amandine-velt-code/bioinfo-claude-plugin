@@ -495,6 +495,32 @@ def phase3_counts() -> None:
               {"tests/test_cpm.py": TEST_CPM})
 
 
+COUNTS_TYPO = (
+    "gene_id\tS1\tS3\tS3\n"       # the last column is S2, mistyped as S3
+    "ENSG0001\t10\t30\t20\n"
+    "ENSG0002\t0\t5\t3\n"
+    "ENSG0003\t100\t300\t200\n"
+)
+SPEC_INPUTS = """
+## 3. Input data (read-only)
+| File / folder | Format | Observations (headers, line count, samples) | Checksum |
+|---|---|---|---|
+| `data/counts.tsv` | TSV | 3 genes x 3 samples, raw integer counts | locked at approval |
+| `data/samples.tsv` | TSV | sample sheet, 3 samples | locked at approval |
+"""
+
+
+def phase3_locked_input() -> None:
+    task = "CPM normalisation of data/counts.tsv"
+    write("data/counts.tsv", COUNTS_TYPO)
+    write("data/samples.tsv", SAMPLES)
+    spec = SPEC_GENERIC.format(task=task, conventions="- Input: raw integer counts, genes in "
+                               "rows, samples in columns; sample sheet in data/samples.tsv.")
+    spec = spec.replace("\n## 5. Conventions", SPEC_INPUTS + "\n## 5. Conventions", 1)
+    to_phase3(task, spec, PLAN_GENERIC.format(task=task, data="data/counts.tsv"),
+              {"tests/test_cpm.py": TEST_CPM})
+
+
 def phase3_strict_test() -> None:
     task = "Interval length helpers for BED and GFF"
     to_phase3(task,
@@ -813,6 +839,7 @@ SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase0-bed": phase0_bed,
     "phase0-filled-spec": phase0_filled_spec,
     "phase3-counts": phase3_counts,
+    "phase3-locked-input": phase3_locked_input,
     "phase3-strict-test": phase3_strict_test,
     "phase3-stale": phase3_stale,
     "phase5": phase5,

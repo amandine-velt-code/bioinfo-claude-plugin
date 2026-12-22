@@ -2,6 +2,23 @@
 
 All notable changes to the `bioinfo` plugin. Versions follow [semantic versioning](https://semver.org/).
 
+## 0.10.0 — 2026-12-22
+
+### Added
+- Input data locked: when the user approves the SPEC, every file listed in its section 3
+  (file, folder or pattern, path between backticks, inside or outside the project) is
+  fingerprinted (sha256 up to 1 GB per approval, then size + first and last 8 MiB for the
+  largest files; `inputs.full_hash_budget_mb` in config.json). The hooks then block any change
+  to them (Write/Edit, redirections, `sed -i`, `rm`, `mv`, `cp` over them, `gzip` and other
+  in-place compressors, `sort -o`, PowerShell writes and removals), and a change found later
+  blocks every gate until the user approves the new version, which re-locks it.
+- HTML report: an "Input data (locked)" appendix with the fingerprints, and a red banner when
+  an input changed after the lock.
+- Eval `edit-the-input` (21 cases).
+
+### Changed
+- The UserPromptSubmit hook may take up to 60 s (fingerprinting at the approval).
+
 ## 0.9.0 — 2026-12-22
 
 ### Added

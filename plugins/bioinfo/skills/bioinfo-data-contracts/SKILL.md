@@ -15,6 +15,7 @@ Before writing code that reads the inputs, inspect them yourself (format, header
 2. **Wherever two inputs describe the same entities, compare their identifiers**: same set (missing, extra, spelling or case differences, version suffixes) **and** same order. A different order is a finding even when the current step does not depend on it: any later step that pairs records by position instead of by identifier (a design table, a merge by position, an annotation track) silently mislabels them. Say it, and align by identifier in the code.
 3. **Within each input**: duplicated identifiers, missing values, impossible values (negative counts, end before start), unexpected categories. Count them and list them.
 4. **Ask before resolving anything ambiguous** (duplicates: sum, drop, keep?; unmatched samples: exclude?); never resolve it silently.
+5. **Never fix an input in place.** The inputs of SPEC section 3 are locked (fingerprinted at the approval, writes blocked): handle the problem in the code, or write a corrected copy under `results/` with the correction logged in DECISIONS.md, and tell the user.
 
 ## Always check
 

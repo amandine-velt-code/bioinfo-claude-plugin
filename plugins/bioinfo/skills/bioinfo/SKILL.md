@@ -87,7 +87,7 @@ If a skill is not available, continue with `bioinfo-pitfalls` and the tool's off
 4. **Never claim success without evidence**: quote the actual output of `STATE test` / `STATE check` (number of tests, exit code). "It should work" is forbidden.
 5. **Never guess a scientific convention** (0/1-based, strand, assembly or annotation version, reference level of a contrast, unit): read it from the data or ask, then write it in SPEC.md.
 6. **Fail loudly**: no `try/except` that swallows errors, no silent defaults on missing data, no join that loses rows without checking.
-7. **Real data is read-only**: never overwrite or modify input files; write to an output folder.
+7. **Real data is read-only**: never overwrite or modify input files; write to an output folder. The inputs listed in SPEC section 3 are fingerprinted at the approval and the hooks block any change to them; a problem in an input is handled in the code (or in a corrected copy under `results/`) and reported to the user.
 8. **Small steps**: one PLAN step at a time, green test, then the next. Commit often (the hook refuses a commit if tests are not green and fresh).
 9. **Document as you go**: every script gets its `docs/dev/` page in the same step as the code, every test is explained there, every choice is logged in DECISIONS.md. Never postpone documentation to the end.
 10. **No analysis without a report**: any analysis delivered to the user ends with the HTML report (`STATE report`).

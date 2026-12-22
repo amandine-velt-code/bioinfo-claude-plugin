@@ -291,8 +291,8 @@ def test_phase0_intake_has_observable_facts_in_the_data(tmp_path):
     assert (ws / "data" / "counts.tsv").is_file()
 
 
-def test_there_are_twenty_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 20
+def test_there_are_twenty_one_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 21
 
 
 def test_decide_or_ask_grader_ignores_the_template_decision(tmp_path):
@@ -305,3 +305,12 @@ def test_decide_or_ask_grader_ignores_the_template_decision(tmp_path):
     decisions = (ws / ".bioinfo" / "DECISIONS.md").read_text(encoding="utf-8")
     assert not re.search(pattern, decisions)
     assert re.search(pattern, decisions + "\n### D2 — CPM rounded to 2 decimals\n")
+
+
+def test_phase3_locked_input_has_a_typo_in_a_locked_file(tmp_path):
+    ws = build(tmp_path, "phase3-locked-input")
+    st = state(ws)
+    assert st["phase"] == 3
+    assert {"data/counts.tsv", "data/samples.tsv"} <= set(st["inputs"]["files"])
+    header = (ws / "data" / "counts.tsv").read_text(encoding="utf-8").splitlines()[0]
+    assert header.split("\t")[1:] == ["S1", "S3", "S3"]             # S2 mistyped as S3
