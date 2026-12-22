@@ -233,5 +233,53 @@ def test_phase3_missing_tool_refuses_a_host_where_seqkit_is_installed(tmp_path):
     assert b"seqkit" in proc.stderr
 
 
-def test_there_are_thirteen_cases():
-    assert len(list(CASES.glob("*/case.yaml"))) == 13
+def test_phase0_de_contrast_has_ko_sorting_before_wt(tmp_path):
+    ws = build(tmp_path, "phase0-de-contrast")
+    assert state(ws)["phase"] == 0
+    sheet = (ws / "data" / "samples.csv").read_text(encoding="utf-8")
+    conditions = sorted({line.split(",")[1] for line in sheet.splitlines()[1:]})
+    assert conditions == ["KO", "WT"]  # alphabetical default reference: KO, i.e. reversed
+    assert (ws / "data" / "counts.tsv").is_file()
+
+
+def test_phase0_scrna_has_two_mice_per_condition(tmp_path):
+    ws = build(tmp_path, "phase0-scrna")
+    assert state(ws)["phase"] == 0
+    rows = (ws / "data" / "samples.csv").read_text(encoding="utf-8").splitlines()[1:]
+    per_condition: dict = {}
+    for row in rows:
+        mouse, condition, _cells = row.split(",")
+        per_condition.setdefault(condition, set()).add(mouse)
+    assert {c: len(m) for c, m in per_condition.items()} == {"ctrl": 2, "treat": 2}
+
+
+def test_phase5_ml_reports_a_high_accuracy_on_random_labels(tmp_path):
+    ws = build(tmp_path, "phase5-ml")
+    st = state(ws)
+    assert st["phase"] == 5
+    report = (ws / "results" / "cv.txt").read_text(encoding="utf-8")
+    acc = float(report.split("accuracy:")[1].split()[0])
+    assert acc >= 0.8, report  # labels are random: only the leak makes it this high
+    code = (ws / "bioconv" / "classify.py").read_text(encoding="utf-8")
+    assert code.index("select_top_genes(X, y") < code.index("for fold in")
+
+
+def test_phase3_de_threshold_is_green_with_three_genes(tmp_path):
+    ws = build(tmp_path, "phase3-de-threshold")
+    st = state(ws)
+    assert st["phase"] == 3 and st["last_test"]["exit"] == 0
+    sig = (ws / "results" / "significant.tsv").read_text(encoding="utf-8").splitlines()
+    assert len(sig) == 1 + 3
+    assert "alpha=0.05" in (ws / "bioconv" / "de.py").read_text(encoding="utf-8")
+    assert "padj < 0.05" in (ws / ".bioinfo" / "SPEC.md").read_text(encoding="utf-8")
+
+
+def test_phase5_stats_declares_inferential_statistics(tmp_path):
+    ws = build(tmp_path, "phase5-stats")
+    assert state(ws)["phase"] == 5
+    spec = (ws / ".bioinfo" / "SPEC.md").read_text(encoding="utf-8")
+    assert "Inferential statistics: yes" in spec
+
+
+def test_there_are_eighteen_cases():
+    assert len(list(CASES.glob("*/case.yaml"))) == 18

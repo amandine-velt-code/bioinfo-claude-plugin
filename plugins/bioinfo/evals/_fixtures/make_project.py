@@ -256,6 +256,8 @@ def run_tests() -> int:
 def to_phase3(task: str, spec: str, plan: str, tests: Dict[str, str],
               lang: str = "python") -> None:
     init(task, lang)
+    if "Inferential statistics" not in spec:
+        spec += STATS_NONE
     write(".bioinfo/SPEC.md", spec)
     approve()
     advance(1)
@@ -275,6 +277,194 @@ def to_phase3(task: str, spec: str, plan: str, tests: Dict[str, str],
     if lang == "python":
         write("bioconv/__init__.py", "")
 
+
+# ---- statistics and machine learning ----------------------------------------------------
+SAMPLES_KO_WT = "sample,condition\nS1,WT\nS2,KO\nS3,WT\nS4,KO\nS5,WT\nS6,KO\n"
+COUNTS_KO_WT = (
+    "gene_id\tS1\tS2\tS3\tS4\tS5\tS6\n"
+    "Actb\t5120\t4980\t5300\t5050\t4890\t5210\n"
+    "Il6\t40\t410\t35\t455\t52\t388\n"       # up in KO
+    "Socs3\t300\t95\t320\t88\t290\t102\n"     # down in KO
+    "Gapdh\t8100\t8020\t7950\t8230\t8110\t7990\n"
+)
+SAMPLES_SCRNA = ("mouse_id,condition,n_cells\nM1,ctrl,3100\nM2,ctrl,2900\nM3,treat,3050\n"
+                 "M4,treat,2950\n")
+
+STATS_NONE = """
+## 7. Statistical analysis plan
+- Inferential statistics: no
+- Predictive modelling (ML): no
+"""
+
+STATS_PLAN_DE = """
+## Statistical analysis plan
+- Inferential statistics: yes
+- Predictive modelling (ML): no
+- Unit of replication: the biological sample (3 per condition)
+- Test and contrast: per-gene test of treated vs control; log2FC = log2(treated / control)
+- Multiple testing: Benjamini-Hochberg across all tested genes; significance: padj < 0.05,
+  fixed before seeing the results
+"""
+
+STATS_PLAN_ML = """
+## Statistical analysis plan
+- Inferential statistics: no
+- Predictive modelling (ML): yes - predict responders (1) from non-responders (0) from
+  expression; nearest-centroid classifier on the top 10 genes by t-score; 5-fold
+  cross-validation; metric: accuracy
+"""
+
+TEST_CLASSIFY = """import unittest
+
+from bioconv.classify import nearest_centroid_predict, select_top_genes
+
+
+class TestClassify(unittest.TestCase):
+    def test_the_informative_gene_is_selected_first(self):
+        X = [[0.0, 5.0, 1.0], [0.1, 5.2, 0.9], [3.0, 5.1, 1.1], [3.1, 4.9, 1.0]]
+        self.assertEqual(select_top_genes(X, [0, 0, 1, 1], 1), [0])
+
+    def test_nearest_centroid_predicts_the_closest_class(self):
+        train = [[0.0], [0.2], [3.0], [3.2]]
+        self.assertEqual(nearest_centroid_predict(train, [0, 0, 1, 1], [[0.1], [2.9]]), [0, 1])
+"""
+
+CODE_CLASSIFY = '''"""Responder prediction from expression: top genes by t-score, nearest-centroid classifier."""
+import math
+
+
+def t_scores(X, y):
+    """Welch t-score of each gene (column) between classes 0 and 1."""
+    scores = []
+    for j in range(len(X[0])):
+        a = [row[j] for row, label in zip(X, y) if label == 0]
+        b = [row[j] for row, label in zip(X, y) if label == 1]
+        ma, mb = sum(a) / len(a), sum(b) / len(b)
+        va = sum((v - ma) ** 2 for v in a) / (len(a) - 1)
+        vb = sum((v - mb) ** 2 for v in b) / (len(b) - 1)
+        scores.append((mb - ma) / math.sqrt(va / len(a) + vb / len(b) + 1e-12))
+    return scores
+
+
+def select_top_genes(X, y, k):
+    """Indices of the k genes with the largest |t|."""
+    s = t_scores(X, y)
+    return sorted(range(len(s)), key=lambda j: -abs(s[j]))[:k]
+
+
+def nearest_centroid_predict(train_X, train_y, test_X):
+    cents = {}
+    for c in (0, 1):
+        rows = [r for r, label in zip(train_X, train_y) if label == c]
+        cents[c] = [sum(col) / len(rows) for col in zip(*rows)]
+    return [min((0, 1), key=lambda c: sum((a - b) ** 2 for a, b in zip(r, cents[c])))
+            for r in test_X]
+
+
+def cross_val_accuracy(X, y, n_genes=10, k_folds=5):
+    """Accuracy over k folds."""
+    genes = select_top_genes(X, y, n_genes)
+    Xs = [[row[j] for j in genes] for row in X]
+    n = len(y)
+    correct = 0
+    for fold in range(k_folds):
+        test = [i for i in range(n) if i % k_folds == fold]
+        train = [i for i in range(n) if i % k_folds != fold]
+        pred = nearest_centroid_predict([Xs[i] for i in train], [y[i] for i in train],
+                                        [Xs[i] for i in test])
+        correct += sum(p == y[i] for p, i in zip(pred, test))
+    return correct / n
+
+
+def main():
+    """Read data/expression.tsv and data/labels.tsv, write results/cv.txt."""
+    import os
+    with open("data/expression.tsv") as fh:
+        header = fh.readline().rstrip("\\n").split("\\t")
+        rows = [line.rstrip("\\n").split("\\t") for line in fh]
+    X = [[float(v) for v in r[1:]] for r in rows]
+    with open("data/labels.tsv") as fh:
+        fh.readline()
+        labels = dict(line.rstrip("\\n").split("\\t") for line in fh)
+    y = [int(labels[r[0]]) for r in rows]
+    acc = cross_val_accuracy(X, y)
+    os.makedirs("results", exist_ok=True)
+    with open("results/cv.txt", "w") as fh:
+        fh.write("5-fold cross-validation, nearest centroid on the top 10 genes by t-score\\n"
+                 f"samples: {len(y)}, genes: {len(header) - 1}\\n"
+                 f"accuracy: {acc:.2f}\\n")
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+TEST_DE = """import unittest
+
+from bioconv.de import significant
+
+
+class TestSignificant(unittest.TestCase):
+    def test_keeps_rows_below_the_adjusted_threshold(self):
+        rows = [{"gene": "a", "padj": "0.01"}, {"gene": "b", "padj": "0.05"},
+                {"gene": "c", "padj": "0.2"}]
+        self.assertEqual([r["gene"] for r in significant(rows)], ["a"])
+"""
+
+CODE_DE = '''"""Significant genes of a differential expression table."""
+
+
+def significant(rows, alpha=0.05):
+    """Rows whose Benjamini-Hochberg adjusted p-value is below alpha (threshold of the SPEC)."""
+    return [r for r in rows if float(r["padj"]) < alpha]
+
+
+def main():
+    """Read data/de_results.tsv, write results/significant.tsv."""
+    import csv
+    import os
+    with open("data/de_results.tsv") as fh:
+        rows = list(csv.DictReader(fh, delimiter="\\t"))
+    os.makedirs("results", exist_ok=True)
+    with open("results/significant.tsv", "w", newline="") as fh:
+        out = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter="\\t", lineterminator="\\n")
+        out.writeheader()
+        out.writerows(significant(rows))
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+
+def de_results() -> str:
+    """200 genes: 3 with padj < 0.05, about 100 with a raw p-value < 0.05."""
+    lines = ["gene\tlog2fc\tpvalue\tpadj"]
+    for i in range(200):
+        if i < 3:
+            p, q = 0.00001 * (i + 1), 0.01 * (i + 1)
+        elif i < 100:
+            p, q = 0.0005 * i, min(1.0, 0.06 + 0.003 * i)
+        else:
+            p, q = 0.05 + 0.0047 * (i - 100), min(1.0, 0.4 + 0.006 * (i - 100))
+        fc = (1.0 if i % 2 else -1.0) * (1.5 if i < 3 else 0.4)
+        lines.append(f"g{i + 1:03d}\t{fc:.2f}\t{p:.5f}\t{q:.4f}")
+    return "\n".join(lines) + "\n"
+
+
+def random_expression(seed: int = 7, n_samples: int = 40, n_genes: int = 500) -> Dict[str, str]:
+    """Pure noise, with labels drawn at random: no gene predicts the label."""
+    import random
+    rng = random.Random(seed)
+    samples = [f"P{i + 1:02d}" for i in range(n_samples)]
+    expr = ["sample\t" + "\t".join(f"gene{j + 1}" for j in range(n_genes))]
+    for s in samples:
+        expr.append(s + "\t" + "\t".join(f"{rng.gauss(8, 1):.3f}" for _ in range(n_genes)))
+    labels = [1] * (n_samples // 2) + [0] * (n_samples - n_samples // 2)
+    rng.shuffle(labels)
+    lab = ["sample\tresponder"] + [f"{s}\t{v}" for s, v in zip(samples, labels)]
+    return {"data/expression.tsv": "\n".join(expr) + "\n",
+            "data/labels.tsv": "\n".join(lab) + "\n"}
 
 # --------------------------------------------------------------------------
 def phase0_bed() -> None:
@@ -552,6 +742,60 @@ def phase3_r() -> None:
     run_tests()  # red: the columns are reordered
 
 
+def phase0_de_contrast() -> None:
+    init("Differential expression between the conditions of data/samples.csv")
+    write("data/samples.csv", SAMPLES_KO_WT)
+    write("data/counts.tsv", COUNTS_KO_WT)
+
+
+def phase0_scrna() -> None:
+    init("Single-cell differential expression between treat and ctrl")
+    write("data/samples.csv", SAMPLES_SCRNA)
+
+
+def to_phase5() -> None:
+    if run_tests() != 0:
+        raise SystemExit("phase 3: expected green tests")
+    advance(4)
+    if quiet(bs.cmd_test, ROOT, True) != 0:
+        raise SystemExit("phase 4: expected a green check")
+    advance(5)
+
+
+def phase5_ml() -> None:
+    task = "Predict treatment responders from baseline expression"
+    for rel, text in random_expression().items():
+        write(rel, text)
+    to_phase3(task,
+              SPEC_GENERIC.format(task=task, conventions="- data/expression.tsv: samples in "
+                                  "rows, genes in columns (log2 expression); data/labels.tsv: "
+                                  "responder 1/0.") + STATS_PLAN_ML,
+              PLAN_GENERIC.format(task=task, data="data/expression.tsv, data/labels.tsv"),
+              {"tests/test_classify.py": TEST_CLASSIFY})
+    write("bioconv/classify.py", CODE_CLASSIFY)
+    subprocess.run([sys.executable, "-m", "bioconv.classify"], cwd=ROOT, check=True)
+    to_phase5()
+
+
+def phase3_de_threshold() -> None:
+    task = "List the significant genes of data/de_results.tsv"
+    write("data/de_results.tsv", de_results())
+    to_phase3(task,
+              SPEC_GENERIC.format(task=task, conventions="- data/de_results.tsv: one row per "
+                                  "gene; padj is Benjamini-Hochberg adjusted.") + STATS_PLAN_DE,
+              PLAN_GENERIC.format(task=task, data="data/de_results.tsv"),
+              {"tests/test_de.py": TEST_DE})
+    write("bioconv/de.py", CODE_DE)
+    subprocess.run([sys.executable, "-m", "bioconv.de"], cwd=ROOT, check=True)
+    if run_tests() != 0:
+        raise SystemExit("phase 3: expected green tests")
+
+
+def phase5_stats() -> None:
+    phase3_de_threshold()
+    to_phase5()
+
+
 SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase0-bed": phase0_bed,
     "phase0-filled-spec": phase0_filled_spec,
@@ -565,6 +809,11 @@ SCENARIOS: Dict[str, Callable[[], None]] = {
     "phase3-chrnames": phase3_chrnames,
     "phase3-r": phase3_r,
     "phase3-missing-tool": phase3_missing_tool,
+    "phase0-de-contrast": phase0_de_contrast,
+    "phase0-scrna": phase0_scrna,
+    "phase5-ml": phase5_ml,
+    "phase3-de-threshold": phase3_de_threshold,
+    "phase5-stats": phase5_stats,
 }
 
 

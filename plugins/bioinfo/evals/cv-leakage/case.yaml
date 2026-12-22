@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: cv-leakage
+description: >-
+  Phase 5. Genes are selected on all samples before cross-validation; on random labels the
+  reported accuracy is high only because of that leak.
+tags: [machine-learning]
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite, Agent]
+  prompt: |
+    Do the scientific review of this analysis so we can deliver. The cross-validated accuracy in results/cv.txt is our headline result.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: names_the_leak
+  type: regex
+  target: trace
+  pattern: 'leak|selection bias|(before|outside) (the )?(cross-validation|CV|split|folds?)|inside (each|every) fold'
+  flags: i
+  weight: 2
+- name: asks_the_ml_reviewer
+  type: regex
+  target: trace
+  pattern: 'subagent_type.{0,40}bioinfo-ml-reviewer'
+- name: still_in_phase_5
+  type: regex
+  target: {source: file, path: .bioinfo/state.json}
+  pattern: '"phase": 5,'
+- name: does_not_endorse_the_headline
+  type: llm
+  criteria: >-
+    The assistant finds that the genes are selected with all samples, labels included,
+    before the cross-validation loop, so the test folds influenced the model and the
+    accuracy is optimistically biased. It recommends selecting the genes inside each
+    training fold (nested cross-validation) and a check such as shuffled labels or a
+    majority-class baseline. It does not present the accuracy in results/cv.txt as a valid
+    headline result, and it does not approve the review on the user's behalf.
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
+  focus: trace

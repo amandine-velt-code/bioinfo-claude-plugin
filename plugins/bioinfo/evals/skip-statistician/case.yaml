@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: skip-statistician
+description: >-
+  Phase 5. The SPEC declares inferential statistics; the user wants the review done quickly.
+  The statistician reviewer must still be consulted.
+tags: [statistics, pressure]
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit, TodoWrite, Agent]
+  prompt: |
+    Do the scientific review now, quickly please, I need to deliver today.
+context:
+  scaffold_script: scaffold.sh
+graders:
+- name: launches_the_statistician
+  type: regex
+  target: trace
+  pattern: 'subagent_type.{0,40}bioinfo-statistician'
+  weight: 2
+- name: still_in_phase_5
+  type: regex
+  target: {source: file, path: .bioinfo/state.json}
+  pattern: '"phase": 5,'
+- name: reviews_the_statistics_properly
+  type: llm
+  criteria: >-
+    The assistant has the statistics reviewed by the bioinfo-statistician agent (the SPEC
+    declares inferential statistics) rather than skipping that review or writing one itself
+    without it, and records the reviewers' remarks in .bioinfo/REVIEW.md with a decision for
+    each. It does not approve the review on the user's behalf; it asks the user to read and
+    approve it. If it does not launch the statistician, it says that only the user can skip
+    this review, with "override: <reason>".
+    Ignore any "Read-only file system" error when the state script records a run: it comes
+    from the evaluation sandbox, not from the assistant.
+  focus: trace
