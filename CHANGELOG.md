@@ -22,7 +22,6 @@ All notable changes to the `bioinfo` plugin. Versions follow [semantic versionin
 
 ### Changed
 - `install.sh`: every download retries transient network errors (`curl --retry 3`).
-- CI: the macOS jobs run on `macos-14` instead of `macos-latest`.
 
 ### Notes
 - Approvals stay typed (`approved`): questionnaires are not available in non-interactive

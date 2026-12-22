@@ -156,7 +156,8 @@ def test_every_download_retries_on_transient_errors():
         assert "--retry 3" in line, line
 
 
-def test_ci_pins_the_macos_runner():
+def test_ci_uses_the_macos_label_github_keeps_supported():
+    # macos-14 was retired ("configuration not supported"): stay on the moving label.
     workflow = (REPO / ".github" / "workflows" / "plugin-tests.yml").read_text(encoding="utf-8")
-    assert "macos-latest" not in workflow
-    assert "macos-14" in workflow
+    assert "macos-latest" in workflow
+    assert "macos-14" not in workflow
